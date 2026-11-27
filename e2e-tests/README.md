@@ -31,8 +31,9 @@ the containers over HTTP. WireMock no longer serves HTTPS itself.
 
 2. **Frontend -> chekov -> Datastore and upstream APIs.** The
    frontend calls HTTPS service URLs, including
-   `https://workflow-datastore.local.dev-gutools.co.uk/api`. Its configured
-   `host-gateway` entries direct these requests to the proxy's published ports.
+   `https://workflow-datastore.local.dev-gutools.co.uk/api`. A dnsmasq resolver
+   inside the container (`baseDomain`) resolves `*.local.dev-gutools.co.uk` to
+   `host-gateway`, directing these requests to the proxy's published ports.
    The application containers trust the local CA as described below.
    PostgreSQL and LocalStack remain direct Docker-network dependencies, not
    HTTP services routed through nginx.
