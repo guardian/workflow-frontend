@@ -13,14 +13,10 @@ import type { StackDiagnostics } from "../stackDiagnostics";
 // the conventional dummy pair keeps the SDKs and awslocal happy.
 export const S3_ACCESS_KEY_ID = "test";
 export const S3_SECRET_ACCESS_KEY = "test";
+const BASE_DOMAIN = "local.dev-gutools.co.uk";
 const LOCALSTACK_HOST = "localstack";
-const LOCALSTACK_ROUTE_HOST = `${LOCALSTACK_HOST}.local.dev-gutools.co.uk`;
+const LOCALSTACK_ROUTE_HOST = `${LOCALSTACK_HOST}.${BASE_DOMAIN}`;
 const S3_ENDPOINT_HOST = `s3.${LOCALSTACK_ROUTE_HOST}`;
-const S3_ROUTE_ALIASES = [
-    S3_ENDPOINT_HOST,
-    `permissions-cache.${S3_ENDPOINT_HOST}`,
-    `pan-domain-auth-settings.${S3_ENDPOINT_HOST}`,
-];
 // LocalStack serves every enabled service (S3, DynamoDB, ...) on this one port.
 const LOCALSTACK_PORT = 4566;
 
@@ -204,7 +200,7 @@ export async function startChekov(
     return new ChekovContainer({
         name: "chekov",
         network,
-        baseDomain: "local.dev-gutools.co.uk",
+        baseDomain: BASE_DOMAIN,
         mkcertRootCertDir: path.join(os.homedir(), ".local/share/mkcert"),
         logsDir,
         hostnames: [CHEKOV_HOSTNAME],
@@ -295,18 +291,8 @@ export async function startWorkflow({
         caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
         coursierCacheDir: process.env.DEVENV_COURSIER_CACHE_MOUNT_DIR,
         ivyCacheDir: process.env.DEVENV_IVY_CACHE_MOUNT_DIR,
+        baseDomain: BASE_DOMAIN,
     })
-        .withExtraHosts([
-            { host: "composer.local.dev-gutools.co.uk", ipAddress: "host-gateway" },
-            { host: "workflow-datastore.local.dev-gutools.co.uk", ipAddress: "host-gateway" },
-            { host: "user-telemetry.local.dev-gutools.co.uk", ipAddress: "host-gateway" },
-            { host: "iam-preview-content.local.dev-gutools.co.uk", ipAddress: "host-gateway" },
-            { host: "tagmanager.local.dev-gutools.co.uk", ipAddress: "host-gateway" },
-            ...[LOCALSTACK_ROUTE_HOST, ...S3_ROUTE_ALIASES].map(host => ({
-                host,
-                ipAddress: "host-gateway",
-            })),
-        ])
         .withCommand(["mise", "exec", "--", "bash", "e2e-tests/images/start-workflow-frontend"])
         .withEnvironment({
             AWS_ENDPOINT_URL_S3: `https://${S3_ENDPOINT_HOST}`,
