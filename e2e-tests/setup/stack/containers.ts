@@ -89,7 +89,7 @@ export async function startAws({
         })
         .withNetwork(network)
         .withEnvironment({
-            SERVICES: "s3,dynamodb",
+            SERVICES: "s3,dynamodb,secretsmanager",
             AWS_DEFAULT_REGION: "eu-west-1",
         })
         .withLogConsumer((stream) => diagnostics.capture("containers", "localstack", stream))
