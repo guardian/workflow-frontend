@@ -1,0 +1,7 @@
+{
+  "portsAttributes": {
+    "80": { "label": "workflow" },
+    "9098": { "label": "playwright-report.workflow" },
+    "9099": { "label": "playwright-ui.workflow" }
+  }
+}
