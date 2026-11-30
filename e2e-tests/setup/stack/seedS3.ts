@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { PanDomainKeys } from "../panDomainKeys";
+import { StartedTestContainer } from "testcontainers";
 
 // S3 objects the app reads on startup: the permissions cache and the pan-domain
 // auth settings. Bucket/key names must match what the frontend requests. Buckets
@@ -33,7 +34,7 @@ const S3_SEED_FIXTURES_DIR = "fixtures";
  * container's eu-west-1 region.
  */
 export async function seedS3(
-    s3Container: any,
+    s3Container: StartedTestContainer,
     projectRoot: string,
     panDomainKeys: PanDomainKeys,
 ): Promise<void> {
