@@ -223,8 +223,6 @@ export async function startDatastore({
         projectHostPath: getBackendDir(e2eRoot),
         projectContainerPath: "/workflow-backend",
         caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
-        coursierCacheDir: process.env.DEVENV_COURSIER_CACHE_MOUNT_DIR,
-        ivyCacheDir: process.env.DEVENV_IVY_CACHE_MOUNT_DIR,
     })
         .withCommand([
             "mise", "exec", "--", "sbt",
@@ -289,8 +287,6 @@ export async function startWorkflow({
         projectHostPath: path.resolve(e2eRoot, ".."),
         projectContainerPath: "/workflow-frontend",
         caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
-        coursierCacheDir: process.env.DEVENV_COURSIER_CACHE_MOUNT_DIR,
-        ivyCacheDir: process.env.DEVENV_IVY_CACHE_MOUNT_DIR,
         baseDomain: BASE_DOMAIN,
     })
         .withCommand(["mise", "exec", "--", "bash", "e2e-tests/images/start-workflow-frontend"])
