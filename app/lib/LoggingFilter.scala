@@ -9,6 +9,17 @@ import play.api.mvc._
 import scala.concurrent.Future
 
 class LoggingFilter(override val mat: Materializer) extends Filter with Logging {
+
+  val wafRulesetHeaderNames = Set(
+    "x-amzn-waf-admin-protection-rule-set",
+    "x-amzn-waf-amazon-ip-reputation-list",
+    "x-amzn-waf-anonymous-ip-list",
+    "x-amzn-waf-common-rule-set",
+    "x-amzn-waf-known-bad-inputs-rule-set",
+    "x-amzn-waf-linux-rule-set",
+    "x-amzn-waf-unix-rule-set"
+  )
+
   def apply(nextFilter: (RequestHeader) => Future[Result])(requestHeader: RequestHeader): Future[Result] = {
     val ec = scala.concurrent.ExecutionContext.Implicits.global
 
@@ -20,7 +31,11 @@ class LoggingFilter(override val mat: Materializer) extends Filter with Logging 
     val pandaHmacServiceNameMarkers =
       requestHeader.headers.get(HMACHeaderNames.serviceNameKey).map(HMACHeaderNames.serviceNameKey -> _).toMap
 
-    LoggingContext.withContext(loggingContextMarkers ++ pandaHmacServiceNameMarkers) {
+    val wafRulesetMarkers = wafRulesetHeaderNames.flatMap { headerName =>
+      requestHeader.headers.get(headerName).map(headerName -> _)
+    }.toMap
+
+    LoggingContext.withContext(loggingContextMarkers ++ pandaHmacServiceNameMarkers ++ wafRulesetMarkers) {
       LoggingContext.withMDCExecutionContext(ec) { implicit ec =>
         // use an new implicit execution context that will stash the
         // current MDC, and then apply to all threads that are
