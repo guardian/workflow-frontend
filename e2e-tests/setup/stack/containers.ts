@@ -1,13 +1,11 @@
 import path from "path";
 import os from "os";
-import { ApplicationContainer, ChekovContainer, LocalAwsContainer, MockApiContainer } from "@guardian/end-to-end-testing";
+import { ApplicationContainer, ChekovContainer, LocalAwsContainer, MockApiContainer, type StackDiagnostics } from "@guardian/end-to-end-testing";
 import {
     GenericContainer,
     StartedNetwork,
-    StartedTestContainer,
     Wait,
 } from "testcontainers";
-import type { StackDiagnostics } from "../stackDiagnostics";
 
 // LocalStack accepts any credentials by default (signature validation is off);
 // the conventional dummy pair keeps the SDKs and awslocal happy.
@@ -53,10 +51,10 @@ interface ContainerOptions {
     diagnostics: StackDiagnostics;
 }
 
-export async function startAws({
+export function awsContainer({
     network,
     diagnostics,
-}: ContainerOptions): Promise<StartedTestContainer> {
+}: ContainerOptions): GenericContainer {
     return new LocalAwsContainer({
         name: LOCALSTACK_HOST,
         network,
@@ -75,8 +73,7 @@ export async function startAws({
                         ["available", "running"].includes(services?.[service]),
                     );
                 }),
-        )
-        .start();
+        );
 }
 
 interface MockWiremockConfig {
@@ -133,7 +130,7 @@ export const MOCK_WIREMOCK_CONFIGS: Record<string, MockWiremockConfig> = {
     },
 };
 
-export async function startMockWiremock({
+export function mockWiremockContainer({
     config,
     e2eRoot,
     network,
@@ -141,7 +138,7 @@ export async function startMockWiremock({
 }: ContainerOptions & {
     config: MockWiremockConfig;
     e2eRoot: string;
-}): Promise<StartedTestContainer> {
+}): GenericContainer {
     const container = new MockApiContainer({
         name: config.name,
         network,
@@ -153,13 +150,13 @@ export async function startMockWiremock({
         // Overrides the random host binding MockApiContainer gives its port.
         container.withExposedPorts({ container: MOCK_API_CONTAINER_PORT, host: config.hostPort });
     }
-    return container.start();
+    return container;
 }
 
-export async function startDb({
+export function dbContainer({
     network,
     diagnostics,
-}: ContainerOptions): Promise<StartedTestContainer> {
+}: ContainerOptions): GenericContainer {
     return new GenericContainer("postgres:17-alpine")
         .withName("workflow-postgres")
         .withNetwork(network)
@@ -178,8 +175,7 @@ export async function startDb({
             retries: 60,
         })
         .withWaitStrategy(Wait.forHealthCheck())
-        .withStartupTimeout(2 * 60 * 1000)
-        .start();
+        .withStartupTimeout(2 * 60 * 1000);
 }
 
 // Resolve the guardian/workflow backend checkout used as the source of the
@@ -191,12 +187,12 @@ function getBackendDir(e2eRoot: string): string {
     );
 }
 
-export async function startChekov(
+export function chekovContainer(
     e2eRoot: string,
     network: StartedNetwork,
     diagnostics: StackDiagnostics,
-): Promise<StartedTestContainer> {
-    const logsDir = diagnostics.addExtraLog("chekov");
+): GenericContainer {
+    const logsDir = diagnostics.createExtraLogDirectory("chekov");
     return new ChekovContainer({
         name: "chekov",
         network,
@@ -205,15 +201,14 @@ export async function startChekov(
         logsDir,
         hostnames: [CHEKOV_HOSTNAME],
     })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "chekov", stream))
-        .start();
+        .withLogConsumer((stream) => diagnostics.capture("containers", "chekov", stream));
 }
 
-export async function startDatastore({
+export function datastoreContainer({
     e2eRoot,
     network,
     diagnostics,
-}: ContainerOptions & { e2eRoot: string }): Promise<StartedTestContainer> {
+}: ContainerOptions & { e2eRoot: string }): GenericContainer {
     return new ApplicationContainer({
         name: DATASTORE_NAME,
         network,
@@ -230,11 +225,10 @@ export async function startDatastore({
             `datastore/run ${DATASTORE_PORT}`,
         ])
         .withEnvironment({ AWS_SDK_LOAD_CONFIG: "1" })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "datastore", stream))
-        .start();
+        .withLogConsumer((stream) => diagnostics.capture("containers", "datastore", stream));
 }
 
-export async function startAuthRedirect({
+export function authRedirectContainer({
     e2eRoot,
     network,
     cookieValue,
@@ -242,7 +236,7 @@ export async function startAuthRedirect({
 }: ContainerOptions & {
     e2eRoot: string;
     cookieValue: string;
-}): Promise<StartedTestContainer> {
+}): GenericContainer {
     // nginx:alpine's entrypoint runs envsubst over /etc/nginx/templates/*.template
     // at startup, so bind-mounting the config template needs no image build.
     return new GenericContainer(AUTH_REDIRECT_IMAGE)
@@ -269,15 +263,14 @@ export async function startAuthRedirect({
         .withWaitStrategy(
             Wait.forHttp("/management/healthcheck", NGINX_PORT).forStatusCode(200),
         )
-        .withStartupTimeout(2 * 60 * 1000)
-        .start();
+        .withStartupTimeout(2 * 60 * 1000);
 }
 
-export async function startWorkflow({
+export function workflowContainer({
     e2eRoot,
     network,
     diagnostics,
-}: ContainerOptions & { e2eRoot: string }): Promise<StartedTestContainer> {
+}: ContainerOptions & { e2eRoot: string }): GenericContainer {
     return new ApplicationContainer({
         name: FRONTEND_NAME,
         network,
@@ -299,6 +292,5 @@ export async function startWorkflow({
             // Keep local mode enabled in case scripts are bypassed in future changes.
             LOCAL: "true",
         })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "workflow", stream))
-        .start();
+        .withLogConsumer((stream) => diagnostics.capture("containers", "workflow", stream));
 }

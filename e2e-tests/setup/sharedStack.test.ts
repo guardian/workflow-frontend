@@ -40,8 +40,8 @@ for (const failure of ["HTTP 503 followed by connection refusals", "timeouts"] a
         let started = false;
         await assert.rejects(prepareTestStack(root, async () => {
             started = true;
-            return { ...connection, async stop() {} };
-        }), /Shared stack at .* is not healthy/);
+            return { ...connection, async stop() { } };
+        }, path.join(root, "logs")), /Shared stack at .* is not healthy/);
 
         assert.equal(started, false);
         assert.deepEqual(readSharedStackInfo(root), shared);

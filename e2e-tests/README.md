@@ -247,9 +247,11 @@ after the stack stops, including when startup fails:
 
 - `stack.log`: startup and cleanup progress, timings and errors.
 - `containers/`: output from each container.
+- `extra/chekov/`: Chekov's own file logs, which are not redacted.
 
-The terminal prints progress and the log directory. To also stream build and
-container logs, set `E2E_DEBUG=1`:
+The terminal prints progress and the log directory. Set `E2E_PROGRESS=plain`
+to use line-by-line progress in an interactive terminal, or `E2E_DEBUG=1` to
+also stream container logs:
 
 ```bash
 E2E_DEBUG=1 yarn test
@@ -257,6 +259,10 @@ E2E_DEBUG=1 yarn dev:local
 ```
 
 `yarn dev:debug` (or `mise run debug`) enables this output for the shared stack.
+
+Workflow defines its startup and cleanup tasks in [setup/stackContainers.ts](setup/stackContainers.ts).
+[`@guardian/end-to-end-testing`](https://github.com/guardian/end-to-end-testing)
+runs the tasks, tracks the resources they start, and writes stack diagnostics.
 
 ## Folder structure
 
@@ -271,7 +277,7 @@ e2e/
 │   ├── sharedStack.ts      # Reuse a long-running stack across runs
 │   ├── panDomainCookie.ts  # Signs pan-domain auth cookies for test roles
 │   ├── panDomainKeys.ts    # Generates the pan-domain signing keypair
-│   ├── run-local-stack.ts  # Boots a shared long-running stack for `yarn dev:local`
+│   ├── run-dev-local.ts    # Boots a shared long-running stack for `yarn dev:local`
 │   └── checkout-datastore  # Clones/updates guardian/workflow backend
 ├── images/            # Startup scripts for containers in the stack
 ├── fixtures/          # Test data and config seeded into the stack
