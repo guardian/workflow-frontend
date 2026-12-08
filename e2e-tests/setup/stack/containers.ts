@@ -48,12 +48,10 @@ const CHEKOV_HOSTNAME = "chekov.workflow";
 
 interface ContainerOptions {
     network: StartedNetwork;
-    diagnostics: StackDiagnostics;
 }
 
 export function awsContainer({
     network,
-    diagnostics,
 }: ContainerOptions): GenericContainer {
     return new LocalAwsContainer({
         name: LOCALSTACK_HOST,
@@ -62,7 +60,6 @@ export function awsContainer({
         containerPort: LOCALSTACK_PORT,
     })
         .withEnvironment({ SERVICES: "s3,dynamodb,secretsmanager" })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "localstack", stream))
         // Stricter than the default 200 check: wait until S3 and DynamoDB are up.
         .withWaitStrategy(
             Wait.forHttp("/_localstack/health", LOCALSTACK_PORT)
@@ -134,7 +131,6 @@ export function mockWiremockContainer({
     config,
     e2eRoot,
     network,
-    diagnostics,
 }: ContainerOptions & {
     config: MockWiremockConfig;
     e2eRoot: string;
@@ -145,7 +141,7 @@ export function mockWiremockContainer({
         fixtureDir: path.join(e2eRoot, "fixtures", config.fixtureDir),
         hostnames: [config.hostname],
         templating: config.templating,
-    }).withLogConsumer((stream) => diagnostics.capture("containers", config.name, stream));
+    });
     if (config.hostPort) {
         // Overrides the random host binding MockApiContainer gives its port.
         container.withExposedPorts({ container: MOCK_API_CONTAINER_PORT, host: config.hostPort });
@@ -155,7 +151,6 @@ export function mockWiremockContainer({
 
 export function dbContainer({
     network,
-    diagnostics,
 }: ContainerOptions): GenericContainer {
     return new GenericContainer("postgres:17-alpine")
         .withName("workflow-postgres")
@@ -166,7 +161,6 @@ export function dbContainer({
             POSTGRES_PASSWORD: "workflow",
             POSTGRES_DB: "workflow",
         })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "postgres", stream))
         .withExposedPorts(5432)
         .withHealthCheck({
             test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U workflow -d workflow"],
@@ -200,14 +194,12 @@ export function chekovContainer(
         mkcertRootCertDir: path.join(os.homedir(), ".local/share/mkcert"),
         logsDir,
         hostnames: [CHEKOV_HOSTNAME],
-    })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "chekov", stream));
+    });
 }
 
 export function datastoreContainer({
     e2eRoot,
     network,
-    diagnostics,
 }: ContainerOptions & { e2eRoot: string }): GenericContainer {
     return new ApplicationContainer({
         name: DATASTORE_NAME,
@@ -224,15 +216,13 @@ export function datastoreContainer({
             "-Dconfig.file=datastore/conf/application.e2e.conf",
             `datastore/run ${DATASTORE_PORT}`,
         ])
-        .withEnvironment({ AWS_SDK_LOAD_CONFIG: "1" })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "datastore", stream));
+        .withEnvironment({ AWS_SDK_LOAD_CONFIG: "1" });
 }
 
 export function authRedirectContainer({
     e2eRoot,
     network,
     cookieValue,
-    diagnostics,
 }: ContainerOptions & {
     e2eRoot: string;
     cookieValue: string;
@@ -258,7 +248,6 @@ export function authRedirectContainer({
             AUTH_COOKIE_VALUE: cookieValue,
             FRONTEND_UPSTREAM,
         })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "auth-redirect", stream))
         .withExposedPorts({ container: NGINX_PORT, host: HOST_AUTH_PORT })
         .withWaitStrategy(
             Wait.forHttp("/management/healthcheck", NGINX_PORT).forStatusCode(200),
@@ -269,7 +258,6 @@ export function authRedirectContainer({
 export function workflowContainer({
     e2eRoot,
     network,
-    diagnostics,
 }: ContainerOptions & { e2eRoot: string }): GenericContainer {
     return new ApplicationContainer({
         name: FRONTEND_NAME,
@@ -291,6 +279,5 @@ export function workflowContainer({
             AWS_SECRET_ACCESS_KEY: S3_SECRET_ACCESS_KEY,
             // Keep local mode enabled in case scripts are bypassed in future changes.
             LOCAL: "true",
-        })
-        .withLogConsumer((stream) => diagnostics.capture("containers", "workflow", stream));
+        });
 }

@@ -103,6 +103,7 @@ export async function startLocalStack(
 
     function startContainer(name: string, container: GenericContainer): Promise<StartedTestContainer> {
         const attempt = randomUUID();
+        container.withLogConsumer((stream) => diagnostics.capture("containers", name, stream));
         return resources.startContainer(
             name,
             () => container.withLabels({ [START_ATTEMPT_LABEL]: attempt }).start(),
@@ -133,7 +134,6 @@ export async function startLocalStack(
         diagnostics.addSecrets([panDomainKeys.privateKeyPem]);
         const containerOptions = (context: StartupContext) => ({
             network: requireStarted(context.network, "network"),
-            diagnostics,
             e2eRoot,
         });
         const baseUrl = "https://workflow.local.dev-gutools.co.uk";
