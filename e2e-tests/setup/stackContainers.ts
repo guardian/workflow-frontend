@@ -111,15 +111,10 @@ export async function startLocalStack(
     }
 
     async function cleanupStack(): Promise<void> {
-        const { containers, network } = resources.getOwnedResources();
         const cleanupTasks = createCleanupTaskRunner(diagnostics);
         try {
             const failures = await cleanupTasks.run([sequence("Cleanup", [
-                {
-                    ...parallel("Stop containers", containers.map(({ name, stop }) => cleanupTasks.step(`stop:${name}`, stop))),
-                    enabled: containers.length > 0,
-                },
-                { ...cleanupTasks.step("remove:network", async () => network?.stop()), enabled: network !== undefined },
+                ...cleanupTasks.ownedResourceSteps(resources),
                 cleanupTasks.step("remove:metadata", async () => clearSharedStackInfo(e2eRoot, diagnostics.runId)),
             ])], {});
             if (failures > 0) throw new Error(`Stack cleanup failed. See ${diagnostics.directory}/stack.log`);
