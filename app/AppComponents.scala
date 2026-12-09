@@ -33,7 +33,8 @@ class AppComponents(context: Context)
 
   val stage = if (config.isProd) "PROD" else "CODE";
 
-  // TO DO - config.hmacSecrets.head will throw if list is empty
+  // note - config.hmacSecrets.head will throw if the list is empty, preveenting the management
+  // controller from reporting the instance as OK
   val datastoreHmacClient = new HMACClient("workflow", stage, config.hmacSecrets.head)
 
   val permissions: PermissionsProvider =
