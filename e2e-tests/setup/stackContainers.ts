@@ -3,12 +3,12 @@ import {
     createStackDiagnostics,
     createStackResourceTracker,
     createStartupTaskRunner,
+    createTrackedContainerStarter,
     parallel,
     sequence,
     type StackDiagnostics,
 } from "@guardian/end-to-end-testing";
-import { randomUUID } from "node:crypto";
-import { getContainerRuntimeClient, Network, type GenericContainer, type StartedNetwork, type StartedTestContainer } from "testcontainers";
+import { Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
 import { E2E_LOG_ROOT } from "./constants";
 import { generatePanDomainKeys } from "./panDomainKeys";
 import { createPanDomainCookie } from "./panDomainCookie";
@@ -32,8 +32,6 @@ import {
     TELEMETRY_HOSTNAME,
 } from "./stack/containers";
 
-const START_ATTEMPT_LABEL = "uk.co.guardian.workflow.e2e.start-attempt";
-
 type StartupContext = {
     network?: StartedNetwork;
     db?: StartedTestContainer;
@@ -44,19 +42,6 @@ type StartupContext = {
 function requireStarted<Resource>(resource: Resource | undefined, name: string): Resource {
     if (resource === undefined) throw new Error(`Stack startup did not start ${name}`);
     return resource;
-}
-
-async function removeFailedStart(attempt: string): Promise<void> {
-    const { dockerode } = (await getContainerRuntimeClient()).container;
-    const matches = await dockerode.listContainers({
-        all: true,
-        filters: { label: [`${START_ATTEMPT_LABEL}=${attempt}`] },
-    });
-    for (const { Id } of matches) {
-        await dockerode.getContainer(Id).remove({ force: true, v: true }).catch((error: unknown) => {
-            if (!(error instanceof Error && "statusCode" in error && error.statusCode === 404)) throw error;
-        });
-    }
 }
 
 export type LocalStack = {
@@ -93,22 +78,13 @@ export async function startLocalStack(
     const diagnostics = options.diagnostics ?? createStackDiagnostics(E2E_LOG_ROOT);
     const resources = createStackResourceTracker();
     const startup = new AbortController();
+    const startContainer = createTrackedContainerStarter(resources, diagnostics, startup.signal);
     const abortStartup = () => startup.abort(signal?.reason);
     const { step, run } = createStartupTaskRunner<StartupContext>(diagnostics, startup);
     let cleanup: Promise<void> | undefined;
 
     function stop(): Promise<void> {
         return cleanup ??= cleanupStack();
-    }
-
-    function startContainer(name: string, container: GenericContainer): Promise<StartedTestContainer> {
-        const attempt = randomUUID();
-        container.withLogConsumer((stream) => diagnostics.capture("containers", name, stream));
-        return resources.startContainer(
-            name,
-            () => container.withLabels({ [START_ATTEMPT_LABEL]: attempt }).start(),
-            () => removeFailedStart(attempt),
-        );
     }
 
     async function cleanupStack(): Promise<void> {
