@@ -161,18 +161,13 @@ class Config(playConfig: Configuration) extends AwsInstanceTags with Logging {
       .versionStage(secretStage)
       .build()
 
-    val result = Try {
-      val result = secretsManagerClient
+    (Try {
+      secretsManagerClient
         .getSecretValue(getSecretValueRequest)
         .secretString()
-      Some(result)
-    }.recover { case error =>
-      logger.warn(
-        s"Could not fetch secret for $secretId, stage $secretStage",
-        error
-      )
-      None
-    }.get
-    result
+    }).toEither.left.map(error => logger.warn(
+      s"Could not fetch secret for $secretId, stage $secretStage",
+      error
+    )).toOption
   }
 }

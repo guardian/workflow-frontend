@@ -1,11 +1,11 @@
 import com.gu.pandomainauth.{PanDomainAuthSettingsRefresher, S3BucketLoader}
+import com.gu.pandahmac.HMACClient
 import com.gu.permissions.{PermissionsConfig, PermissionsProvider}
 import com.gu.workflow.api.{DesksAPI, SectionDeskMappingsAPI, SectionsAPI, StubAPI}
 import com.gu.workflow.lib.TagService
 import com.gu.workflow.util.AWS
 import config.Config
 import controllers._
-import lib.HMACClient
 import lib.LoggingFilter
 import play.api.ApplicationLoader.Context
 import play.api.BuiltInComponentsFromContext
@@ -34,7 +34,7 @@ class AppComponents(context: Context)
   val stage = if (config.isProd) "PROD" else "CODE";
 
   // TO DO - config.hmacSecrets.head will throw if list is empty
-  val datastoreHmacClient = new HMACClient(stage, config.hmacSecrets.head)
+  val datastoreHmacClient = new HMACClient("workflow", stage, config.hmacSecrets.head)
 
   val permissions: PermissionsProvider =
     PermissionsProvider(PermissionsConfig(stage, AWS.region.toString, AWS.credentialsProvider))

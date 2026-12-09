@@ -10,7 +10,7 @@ trait WSUtils {
   def apiRoot: String
   def ws: WSClient
 
-  protected def buildAuthHeaders: String => List[(String, String)] = _ => List.empty
+  protected def buildAuthHeaders: String => Seq[(String, String)] = _ => List.empty
 
   protected def buildRequest(path: String): WSRequest = {
     val baseRequest = ws.url(s"$apiRoot/$path")
