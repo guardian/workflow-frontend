@@ -1,4 +1,5 @@
 import com.gu.pandomainauth.{PanDomainAuthSettingsRefresher, S3BucketLoader}
+import com.gu.pandahmac.HMACClient
 import com.gu.permissions.{PermissionsConfig, PermissionsProvider}
 import com.gu.workflow.api.{DesksAPI, SectionDeskMappingsAPI, SectionsAPI, StubAPI}
 import com.gu.workflow.lib.TagService
@@ -30,16 +31,22 @@ class AppComponents(context: Context)
     S3BucketLoader.forAwsSdkV2(AWS.S3, config.pandaBucketName)
   )
 
+  val stage = if (config.isProd) "PROD" else "CODE";
+
+  // note - config.hmacSecrets.head will throw if the list is empty, preveenting the management
+  // controller from reporting the instance as OK
+  val datastoreHmacClient = new HMACClient("workflow", stage, config.hmacSecrets.head)
+
   val permissions: PermissionsProvider =
-    PermissionsProvider(PermissionsConfig(stage = if (config.isProd) "PROD" else "CODE", AWS.region.toString, AWS.credentialsProvider))
+    PermissionsProvider(PermissionsConfig(stage, AWS.region.toString, AWS.credentialsProvider))
 
   val managementController = new Management(controllerComponents)
   val loginController = new Login(config, controllerComponents, wsClient, panDomainRefresher, permissions)
   val capiServiceController = new CAPIService(config, controllerComponents, wsClient, panDomainRefresher, permissions)
-  val sectionsApi = new SectionsAPI(config.apiRoot, wsClient)
-  val desksApi = new DesksAPI(config.apiRoot, wsClient)
-  val sectionsDeskMappingsApi = new SectionDeskMappingsAPI(config.apiRoot, wsClient)
-  val stubsApi = new StubAPI(config.apiRoot, wsClient)
+  val sectionsApi = new SectionsAPI(config.apiRoot, wsClient, datastoreHmacClient.getHMACHeaders)
+  val desksApi = new DesksAPI(config.apiRoot, wsClient, datastoreHmacClient.getHMACHeaders)
+  val sectionsDeskMappingsApi = new SectionDeskMappingsAPI(config.apiRoot, wsClient, datastoreHmacClient.getHMACHeaders)
+  val stubsApi = new StubAPI(config.apiRoot, wsClient, datastoreHmacClient.getHMACHeaders)
   val tagService = new TagService(config.tagManagerUrl, wsClient)
   
   val adminController = new Admin(sectionsApi, desksApi, sectionsDeskMappingsApi, permissions, config, controllerComponents, wsClient, panDomainRefresher)

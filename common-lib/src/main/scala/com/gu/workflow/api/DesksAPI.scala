@@ -9,7 +9,8 @@ import scala.concurrent.ExecutionContext.Implicits.global
 
 class DesksAPI(
   override val apiRoot: String,
-  override val ws: WSClient
+  override val ws: WSClient,
+  override val buildAuthHeaders: String => Seq[(String, String)]
 ) extends ApiUtils with WSUtils {
 
   def getDesks: ApiResponseFt[List[Desk]] =

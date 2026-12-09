@@ -63,7 +63,7 @@ export async function startAws({
         hostname: LOCALSTACK_HOST,
         containerPort: LOCALSTACK_PORT,
     })
-        .withEnvironment({ SERVICES: "s3,dynamodb" })
+        .withEnvironment({ SERVICES: "s3,dynamodb,secretsmanager" })
         .withLogConsumer((stream) => diagnostics.capture("containers", "localstack", stream))
         // Stricter than the default 200 check: wait until S3 and DynamoDB are up.
         .withWaitStrategy(
@@ -293,6 +293,7 @@ export async function startWorkflow({
         .withEnvironment({
             AWS_ENDPOINT_URL_S3: `https://${S3_ENDPOINT_HOST}`,
             AWS_ENDPOINT_URL_DYNAMODB: `https://${LOCALSTACK_ROUTE_HOST}`,
+            AWS_ENDPOINT_URL_SECRETS_MANAGER: `https://${LOCALSTACK_ROUTE_HOST}`,
             AWS_ACCESS_KEY_ID: S3_ACCESS_KEY_ID,
             AWS_SECRET_ACCESS_KEY: S3_SECRET_ACCESS_KEY,
             // Keep local mode enabled in case scripts are bypassed in future changes.

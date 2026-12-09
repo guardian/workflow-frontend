@@ -1,8 +1,9 @@
-import { Network, StartedTestContainer } from "testcontainers";
+import { Network } from "testcontainers";
 import { generatePanDomainKeys } from "./panDomainKeys";
 import { createPanDomainCookie } from "./panDomainCookie";
 import { seedDatabase } from "./stack/seedDatabase";
 import { seedS3 } from "./stack/seedS3";
+import { seedSecrets } from "./stack/seedSecrets";
 import { seedDynamodb } from "./stack/seedDynamodb";
 import { createStackDiagnostics, formatDuration, type StackDiagnostics } from "./stackDiagnostics";
 import { createStackResources, settleAll } from "./stackLifecycle";
@@ -101,6 +102,7 @@ export async function startLocalStack(
             await settleAll([
                 () => diagnostics.step("seed:s3", () => seedS3(awsContainer, e2eRoot, panDomainKeys)),
                 () => diagnostics.step("seed:dynamodb", () => seedDynamodb(awsContainer, e2eRoot)),
+                () => diagnostics.step("seed:secretsmanager", () => seedSecrets(awsContainer)),
             ]);
         }
 
