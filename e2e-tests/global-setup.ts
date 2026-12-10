@@ -2,11 +2,13 @@ import { createStackDiagnostics } from "@guardian/end-to-end-testing";
 import { E2E_LOG_ROOT } from "./setup/constants";
 import { startLocalStack } from "./setup/stackContainers";
 import { checkSharedStack, readSharedStackInfo } from "./setup/sharedStack";
+import { trackSetup } from "./setup/state";
 
 export async function prepareTestStack(
     e2eRoot: string,
     startStack = startLocalStack,
     logRoot = E2E_LOG_ROOT,
+    signal?: AbortSignal,
 ): Promise<(() => Promise<void>) | undefined> {
     const diagnostics = createStackDiagnostics(logRoot);
 
@@ -32,7 +34,8 @@ export async function prepareTestStack(
             );
         }
 
-        const stack = await startStack(e2eRoot, { diagnostics });
+        signal?.throwIfAborted();
+        const stack = await startStack(e2eRoot, { diagnostics, signal });
         return () => stack.stop();
     } catch (error) {
         diagnostics.error("setup:stack", error);
@@ -40,6 +43,16 @@ export async function prepareTestStack(
     }
 }
 
-export default async function globalSetup() {
-    return prepareTestStack(__dirname);
+export default async function globalSetup(): Promise<void> {
+    const shutdown = new AbortController();
+    const interrupt = (signal: NodeJS.Signals) => shutdown.abort(new Error(`Local stack interrupted by ${signal}`));
+    process.on("SIGINT", interrupt);
+    process.on("SIGTERM", interrupt);
+
+    try {
+        await trackSetup(prepareTestStack(__dirname, startLocalStack, E2E_LOG_ROOT, shutdown.signal));
+    } finally {
+        process.off("SIGINT", interrupt);
+        process.off("SIGTERM", interrupt);
+    }
 }

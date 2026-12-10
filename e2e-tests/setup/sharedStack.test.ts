@@ -3,8 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { prepareTestStack } from "../global-setup";
+import globalTeardown from "../global-teardown";
 import { readSharedStackInfo, writeSharedStackInfo } from "./sharedStack";
+import { trackSetup } from "./state";
 
 const connection = {
     baseUrl: "http://localhost:9091",
@@ -13,6 +16,38 @@ const connection = {
     mockComposerApiUrl: "http://localhost:9081",
     mockTelemetryApiUrl: "http://localhost:3132",
 };
+
+test("teardown waits for interrupted startup to clean up and log the error", async (context) => {
+    context.mock.method(console, "log", () => { });
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-stack-test-"));
+    context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const logRoot = path.join(root, "logs");
+    const shutdown = new AbortController();
+    const interruption = new Error("Local stack interrupted by SIGINT");
+    const { promise: cleanup, resolve: finishCleanup } = Promise.withResolvers<void>();
+    const setup = assert.rejects(trackSetup(prepareTestStack(root, async (_root, options) => {
+        assert.equal(options?.signal, shutdown.signal);
+        await cleanup;
+        shutdown.signal.throwIfAborted();
+        throw new Error("Expected stack startup to be interrupted");
+    }, logRoot, shutdown.signal)), (error) => error === interruption);
+
+    shutdown.abort(interruption);
+    let teardownFinished = false;
+    const teardown = globalTeardown().then(() => { teardownFinished = true; });
+    try {
+        await setImmediate();
+        assert.equal(teardownFinished, false);
+    } finally {
+        finishCleanup();
+        await Promise.all([setup, teardown]);
+    }
+
+    const [runId] = fs.readdirSync(logRoot);
+    const log = fs.readFileSync(path.join(logRoot, runId, "stack.log"), "utf8");
+    assert.match(log, /setup:stack\s+FAILED/);
+    assert.match(log, /Local stack interrupted by SIGINT/);
+});
 
 for (const failure of ["HTTP 503 followed by connection refusals", "timeouts"] as const) {
     test(`refuses to start another stack after ${failure}`, async (context) => {
