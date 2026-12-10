@@ -90,6 +90,7 @@ export async function startLocalStack(
     async function cleanupStack(): Promise<void> {
         const cleanupTasks = createCleanupTaskRunner(diagnostics);
         try {
+            if (diagnostics.live) console.log();
             const failures = await cleanupTasks.run([sequence("Cleanup", [
                 ...cleanupTasks.ownedResourceSteps(resources),
                 cleanupTasks.step("remove:metadata", async () => clearSharedStackInfo(e2eRoot, diagnostics.runId)),
@@ -97,6 +98,7 @@ export async function startLocalStack(
             if (failures > 0) throw new Error(`Stack cleanup failed. See ${diagnostics.directory}/stack.log`);
         } finally {
             diagnostics.flush();
+            if (diagnostics.live) console.log();
             diagnostics.log(`diagnostics retained: ${diagnostics.directory}`);
         }
     }
@@ -121,6 +123,7 @@ export async function startLocalStack(
             mockTelemetryApiUrl: `https://${TELEMETRY_HOSTNAME}.local.dev-gutools.co.uk`,
         };
 
+        if (diagnostics.live) console.log();
         await run([sequence("Startup", [
             step("create:network", async (context) => {
                 context.network = await resources.startNetwork(() => new Network().start());
