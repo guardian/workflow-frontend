@@ -24,7 +24,8 @@ test("teardown waits for interrupted startup to clean up and log the error", asy
     const logRoot = path.join(root, "logs");
     const shutdown = new AbortController();
     const interruption = new Error("Local stack interrupted by SIGINT");
-    const { promise: cleanup, resolve: finishCleanup } = Promise.withResolvers<void>();
+    let finishCleanup!: () => void;
+    const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
     const setup = assert.rejects(trackSetup(prepareTestStack(root, async (_root, options) => {
         assert.equal(options?.signal, shutdown.signal);
         await cleanup;
