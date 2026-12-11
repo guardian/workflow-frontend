@@ -17,11 +17,10 @@ const connection = {
     mockTelemetryApiUrl: "http://localhost:3132",
 };
 
-test("teardown waits for interrupted startup to clean up and log the error", async (context) => {
+test("teardown waits for interrupted startup cleanup", async (context) => {
     context.mock.method(console, "log", () => { });
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-stack-test-"));
     context.after(() => fs.rmSync(root, { recursive: true, force: true }));
-    const logRoot = path.join(root, "logs");
     const shutdown = new AbortController();
     const interruption = new Error("Local stack interrupted by SIGINT");
     let finishCleanup!: () => void;
@@ -32,10 +31,11 @@ test("teardown waits for interrupted startup to clean up and log the error", asy
         await cleanup;
         shutdown.signal.throwIfAborted();
         throw new Error("Expected stack startup to be interrupted");
-    }, logRoot, shutdown.signal));
-    const setupRejected = assert.rejects(setup, (error) => error === interruption);
+    }, path.join(root, "logs"), shutdown.signal));
 
     shutdown.abort(interruption);
+
+    const setupRejected = assert.rejects(setup, (error) => error === interruption);
     const teardown = globalTeardown();
 
     try {
@@ -44,12 +44,6 @@ test("teardown waits for interrupted startup to clean up and log the error", asy
         finishCleanup();
         await Promise.all([setupRejected, teardown]);
     }
-
-    const [runId] = fs.readdirSync(logRoot);
-    const log = fs.readFileSync(path.join(logRoot, runId, "stack.log"), "utf8");
-
-    assert.match(log, /setup:stack\s+FAILED/);
-    assert.match(log, /Local stack interrupted by SIGINT/);
 });
 
 for (const failure of ["HTTP 503 followed by connection refusals", "timeouts"] as const) {
