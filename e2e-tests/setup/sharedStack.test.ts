@@ -3,8 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { prepareTestStack } from "../global-setup";
+import globalTeardown from "../global-teardown";
 import { readSharedStackInfo, writeSharedStackInfo } from "./sharedStack";
+import { trackSetup } from "./state";
 
 const connection = {
     baseUrl: "http://localhost:9091",
@@ -13,6 +16,35 @@ const connection = {
     mockComposerApiUrl: "http://localhost:9081",
     mockTelemetryApiUrl: "http://localhost:3132",
 };
+
+test("teardown waits for interrupted startup cleanup", async (context) => {
+    context.mock.method(console, "log", () => { });
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-stack-test-"));
+    context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const shutdown = new AbortController();
+    const interruption = new Error("Local stack interrupted by SIGINT");
+    let finishCleanup!: () => void;
+    const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
+
+    const setup = trackSetup(prepareTestStack(root, async (_root, options) => {
+        assert.equal(options?.signal, shutdown.signal);
+        await cleanup;
+        shutdown.signal.throwIfAborted();
+        throw new Error("Expected stack startup to be interrupted");
+    }, path.join(root, "logs"), shutdown.signal));
+
+    shutdown.abort(interruption);
+
+    const setupRejected = assert.rejects(setup, (error) => error === interruption);
+    const teardown = globalTeardown();
+
+    try {
+        assert.equal(await Promise.race([teardown, setImmediate("pending")]), "pending");
+    } finally {
+        finishCleanup();
+        await Promise.all([setupRejected, teardown]);
+    }
+});
 
 for (const failure of ["HTTP 503 followed by connection refusals", "timeouts"] as const) {
     test(`refuses to start another stack after ${failure}`, async (context) => {

@@ -9,6 +9,7 @@ const testDir = defineBddConfig({
 export default defineConfig({
     testDir,
     globalSetup: "./global-setup.ts",
+    globalTeardown: "./global-teardown.ts",
     outputDir: 'target/test-results',
     fullyParallel: true,
     // All workers share a single local stack (one Workflow-frontend instance). Its
