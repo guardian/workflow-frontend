@@ -1,17 +1,19 @@
+import { createStackDiagnostics } from "@guardian/end-to-end-testing";
+import { E2E_LOG_ROOT } from "./setup/constants";
 import { startLocalStack } from "./setup/stackContainers";
-import { createStackDiagnostics } from "./setup/stackDiagnostics";
 import { checkSharedStack, readSharedStackInfo } from "./setup/sharedStack";
 
 export async function prepareTestStack(
     e2eRoot: string,
     startStack = startLocalStack,
+    logRoot = E2E_LOG_ROOT,
 ): Promise<(() => Promise<void>) | undefined> {
-    const diagnostics = createStackDiagnostics(e2eRoot);
+    const diagnostics = createStackDiagnostics(logRoot);
 
     try {
         const shared = readSharedStackInfo(e2eRoot);
         if (shared) {
-            const status = await diagnostics.step("check:shared-stack", () =>
+            const status = await diagnostics.recordStep("check:shared-stack", () =>
                 checkSharedStack(shared.baseUrl),
             );
             if (status === "healthy") {
