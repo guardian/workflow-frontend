@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import type { PanDomainKeys } from "../panDomainKeys";
 import { StartedTestContainer } from "testcontainers";
+import { OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_DISCOVERY_DOCUMENT_URL } from "./containers";
 
 // S3 objects the app reads on startup: the permissions cache and the pan-domain
 // auth settings. Bucket/key names must match what the frontend requests. Buckets
@@ -41,9 +42,12 @@ export async function seedS3(
     const fixturePath = (file: string) =>
         path.join(projectRoot, S3_SEED_FIXTURES_DIR, file);
 
-    // The pan-domain library expects the signing keys inside the settings files.
+    // The pan-domain library expects the signing keys and OAuth client inside the settings files.
     const settings =
         fs.readFileSync(fixturePath(PAN_DOMAIN_SETTINGS_FIXTURE), "utf8") +
+        `clientId=${OIDC_CLIENT_ID}\n` +
+        `clientSecret=${OIDC_CLIENT_SECRET}\n` +
+        `discoveryDocumentUrl=${OIDC_DISCOVERY_DOCUMENT_URL}\n` +
         `publicKey=${panDomainKeys.publicKeyBase64}\n` +
         `privateKey=${panDomainKeys.privateKeyBase64}\n`;
     const settingsPublic =

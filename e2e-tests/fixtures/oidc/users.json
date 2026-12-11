@@ -1,0 +1,4 @@
+[
+    { "email": "workflow.e2e.test@guardian.co.uk", "firstName": "Playwright", "lastName": "Tester" },
+    { "email": "no.workflow@guardian.co.uk", "firstName": "Playwright", "lastName": "Tester" }
+]

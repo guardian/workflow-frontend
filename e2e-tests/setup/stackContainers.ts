@@ -11,7 +11,6 @@ import {
 import { Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
 import { E2E_LOG_ROOT } from "./constants";
 import { generatePanDomainKeys } from "./panDomainKeys";
-import { createPanDomainCookie } from "./panDomainCookie";
 import { seedDatabase } from "./stack/seedDatabase";
 import { seedS3 } from "./stack/seedS3";
 import { seedSecrets } from "./stack/seedSecrets";
@@ -24,9 +23,8 @@ import {
     dbContainer,
     datastoreContainer,
     chekovContainer,
-    authRedirectContainer,
+    oidcProviderContainer,
     workflowContainer,
-    NGINX_PORT,
     CAPI_HOSTNAME,
     COMPOSER_HOSTNAME,
     TELEMETRY_HOSTNAME,
@@ -36,7 +34,6 @@ type StartupContext = {
     network?: StartedNetwork;
     db?: StartedTestContainer;
     aws?: StartedTestContainer;
-    auth?: StartedTestContainer;
 };
 
 function requireStarted<Resource>(resource: Resource | undefined, name: string): Resource {
@@ -46,11 +43,8 @@ function requireStarted<Resource>(resource: Resource | undefined, name: string):
 
 export type LocalStack = {
     baseUrl: string;
-    panDomainPrivateKey: string;
     /** Host URL of the CAPI mock, including its WireMock admin API. */
     mockApiUrl: string;
-    /** Host URL that sets the auth cookie and redirects to the app. */
-    authUrl?: string;
     /** Base URL of the Composer mock's admin API, for querying its request journal. */
     mockComposerApiUrl: string;
     /** Base URL of the telemetry mock's admin API, for querying its request journal. */
@@ -61,20 +55,13 @@ export type LocalStack = {
 export interface StartLocalStackOptions {
     signal?: AbortSignal;
     diagnostics?: StackDiagnostics;
-    /**
-     * Front the stack with a container that sets the pan-domain auth cookie on
-     * /cookie and proxies all other paths to the frontend container, so
-     * the stack can be used from a browser on the host without the real OAuth
-     * flow. Off by default so automated test runs don't bind the fixed host port.
-     */
-    exposeHostAuth?: boolean;
 }
 
 export async function startLocalStack(
     e2eRoot: string,
     options: StartLocalStackOptions = {},
 ): Promise<LocalStack> {
-    const { exposeHostAuth = false, signal } = options;
+    const { signal } = options;
     const diagnostics = options.diagnostics ?? createStackDiagnostics(E2E_LOG_ROOT);
     const resources = createStackResourceTracker();
     const startup = new AbortController();
@@ -117,7 +104,6 @@ export async function startLocalStack(
         const baseUrl = "https://workflow.local.dev-gutools.co.uk";
         const connection = {
             baseUrl,
-            panDomainPrivateKey: panDomainKeys.privateKeyPem,
             mockApiUrl: `https://${CAPI_HOSTNAME}.local.dev-gutools.co.uk`,
             mockComposerApiUrl: `https://${COMPOSER_HOSTNAME}.local.dev-gutools.co.uk`,
             mockTelemetryApiUrl: `https://${TELEMETRY_HOSTNAME}.local.dev-gutools.co.uk`,
@@ -148,6 +134,7 @@ export async function startLocalStack(
             parallel("Applications and mocks", [
                 step("start:workflow", (context) => startContainer("workflow", workflowContainer(containerOptions(context)))),
                 step("start:datastore", (context) => startContainer("datastore", datastoreContainer(containerOptions(context)))),
+                step("start:oidc", (context) => startContainer("oidc", oidcProviderContainer(containerOptions(context)))),
                 ...Object.values(MOCK_WIREMOCK_CONFIGS).map((config) =>
                     step(`start:${config.name}`, (context) => startContainer(config.name,
                         mockWiremockContainer({ ...containerOptions(context), config }))),
@@ -155,38 +142,11 @@ export async function startLocalStack(
             ]),
             // Datastore creates the schema during startup, so seed after it is ready.
             step("seed:datastore", ({ db }) => seedDatabase(requireStarted(db, "PostgreSQL"), e2eRoot)),
-            {
-                ...sequence("Host browser authentication", [
-                    step("start:auth-redirect", async (context) => {
-                        const cookieValue = createPanDomainCookie(
-                            panDomainKeys.privateKeyPem, "default", 12 * 60 * 60 * 1000,
-                        );
-                        diagnostics.addSecrets([cookieValue]);
-                        context.auth = await startContainer("auth-redirect",
-                            authRedirectContainer({ ...containerOptions(context), cookieValue }));
-                    }),
-                    step("check:cookie", async ({ auth }) => {
-                        const container = requireStarted(auth, "auth redirect");
-                        const cookieUrl = `http://${container.getHost()}:${container.getMappedPort(NGINX_PORT)}/cookie`;
-                        const response = await fetch(cookieUrl, {
-                            redirect: "manual",
-                            signal: AbortSignal.any([startup.signal, AbortSignal.timeout(10_000)]),
-                        });
-                        await response.body?.cancel();
-
-                        if (response.status !== 302 || !response.headers.get("set-cookie")?.includes("gutoolsAuth-assym=")) {
-                            throw new Error("Auth proxy cookie endpoint must set a pan-domain authentication cookie and return HTTP 302");
-                        }
-                    }),
-                ]),
-                enabled: exposeHostAuth,
-            },
             step("publish:stack", async () => writeSharedStackInfo(e2eRoot, { ...connection, runId: diagnostics.runId })),
         ])], {}, signal);
         diagnostics.log(`stack ready at ${baseUrl}`);
 
-        const authUrl = exposeHostAuth ? `${baseUrl}/cookie` : undefined;
-        return { ...connection, authUrl, stop };
+        return { ...connection, stop };
     } catch (error) {
         await stop().catch((cleanupError) => diagnostics.error("cleanup:stack", cleanupError));
         throw error;

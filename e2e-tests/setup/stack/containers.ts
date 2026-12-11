@@ -1,6 +1,13 @@
 import path from "path";
 import os from "os";
-import { ApplicationContainer, ChekovContainer, LocalAwsContainer, MockApiContainer, type StackDiagnostics } from "@guardian/end-to-end-testing";
+import {
+    ApplicationContainer,
+    ChekovContainer,
+    LocalAwsContainer,
+    MockApiContainer,
+    OidcProviderContainer,
+    type StackDiagnostics,
+} from "@guardian/end-to-end-testing";
 import {
     GenericContainer,
     StartedNetwork,
@@ -18,19 +25,21 @@ const S3_ENDPOINT_HOST = `s3.${LOCALSTACK_ROUTE_HOST}`;
 // LocalStack serves every enabled service (S3, DynamoDB, ...) on this one port.
 const LOCALSTACK_PORT = 4566;
 
-// The auth-redirect container is stock nginx with a bind-mounted config template.
-const AUTH_REDIRECT_IMAGE = "nginx:alpine";
-
-// Fixed host port for the optional host-browser auth-cookie endpoint. Kept
-// stable (and forwarded in the devcontainer) so it can be bookmarked.
-export const NGINX_PORT = 80;
-const HOST_AUTH_PORT = 9090;
+// Fixed host ports, forwarded by the devcontainer and mapped by host nginx (nginx/nginx-mapping.yml).
 export const CONTAINER_FRONTEND_PORT = 9090;
-// Container name and upstream the auth-redirect container proxies non-login
-// traffic to; resolved inside the Docker network at request time.
+const HOST_FRONTEND_PORT = 9090;
+const HOST_OIDC_PORT = 9091;
 const FRONTEND_NAME = "workflow-frontend";
 const FRONTEND_HOSTNAME = "workflow";
-const FRONTEND_UPSTREAM = `${FRONTEND_NAME}:${CONTAINER_FRONTEND_PORT}`;
+const OIDC_HOSTNAME = "workflow-oidc";
+// OidcProviderContainer always serves on this container port.
+const OIDC_CONTAINER_PORT = 80;
+export const OIDC_CLIENT_ID = "workflow-e2e-client";
+export const OIDC_CLIENT_SECRET = "workflow-e2e-secret";
+export const OIDC_DISCOVERY_DOCUMENT_URL =
+    `https://${OIDC_HOSTNAME}.${BASE_DOMAIN}/.well-known/openid-configuration`;
+const OIDC_USERS_FIXTURE = "fixtures/oidc/users.json";
+const FRONTEND_OAUTH_CALLBACK_URL = `https://${FRONTEND_HOSTNAME}.${BASE_DOMAIN}/oauthCallback`;
 const DATASTORE_NAME = "workflow-datastore";
 const DATASTORE_PORT = 9095;
 export const CAPI_HOSTNAME = "iam-preview-content";
@@ -219,40 +228,22 @@ export function datastoreContainer({
         .withEnvironment({ AWS_SDK_LOAD_CONFIG: "1" });
 }
 
-export function authRedirectContainer({
+export function oidcProviderContainer({
     e2eRoot,
     network,
-    cookieValue,
-}: ContainerOptions & {
-    e2eRoot: string;
-    cookieValue: string;
-}): GenericContainer {
-    // nginx:alpine's entrypoint runs envsubst over /etc/nginx/templates/*.template
-    // at startup, so bind-mounting the config template needs no image build.
-    return new GenericContainer(AUTH_REDIRECT_IMAGE)
-        // "nginx" in the name stops chekov treating this as a dev container and probing it.
-        .withName("auth-redirect-nginx")
-        .withNetwork(network)
-        .withBindMounts([
-            {
-                source: path.join(
-                    e2eRoot,
-                    "fixtures/auth-redirect/auth-redirect.conf.template",
-                ),
-                target: "/etc/nginx/templates/default.conf.template",
-                mode: "ro",
-            },
-        ])
-        .withEnvironment({
-            AUTH_COOKIE_NAME: "gutoolsAuth-assym",
-            AUTH_COOKIE_VALUE: cookieValue,
-            FRONTEND_UPSTREAM,
-        })
-        .withExposedPorts({ container: NGINX_PORT, host: HOST_AUTH_PORT })
-        .withWaitStrategy(
-            Wait.forHttp("/management/healthcheck", NGINX_PORT).forStatusCode(200),
-        )
-        .withStartupTimeout(2 * 60 * 1000);
+}: ContainerOptions & { e2eRoot: string }): GenericContainer {
+    return new OidcProviderContainer({
+        name: OIDC_HOSTNAME,
+        network,
+        hostname: OIDC_HOSTNAME,
+        domain: BASE_DOMAIN,
+        userListPath: path.join(e2eRoot, OIDC_USERS_FIXTURE),
+        allowedRedirectUris: [FRONTEND_OAUTH_CALLBACK_URL],
+        clientId: OIDC_CLIENT_ID,
+        clientSecret: OIDC_CLIENT_SECRET,
+    })
+        // Overrides the random host binding OidcProviderContainer gives its port.
+        .withExposedPorts({ container: OIDC_CONTAINER_PORT, host: HOST_OIDC_PORT });
 }
 
 export function workflowContainer({
@@ -262,7 +253,10 @@ export function workflowContainer({
     return new ApplicationContainer({
         name: FRONTEND_NAME,
         network,
-        exposedPorts: [{ port: CONTAINER_FRONTEND_PORT, hostNames: [FRONTEND_HOSTNAME] }],
+        exposedPorts: [{
+            port: { container: CONTAINER_FRONTEND_PORT, host: HOST_FRONTEND_PORT },
+            hostNames: [FRONTEND_HOSTNAME],
+        }],
         healthCheckPort: CONTAINER_FRONTEND_PORT,
         healthCheckPath: "/management/healthcheck",
         projectHostPath: path.resolve(e2eRoot, ".."),
