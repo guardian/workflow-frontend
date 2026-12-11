@@ -40,10 +40,17 @@ the containers over HTTP. WireMock no longer serves HTTPS itself.
 
 3. **Host browser -> host nginx -> forwarded dev-container ports.** Host access
    retains the existing host nginx configuration and TLS termination. Workflow
-   traffic goes to the optional auth-redirect container through forwarded port
-   9090: `/cookie` sets the auth cookie, and other paths proxy to Workflow's
-   hostname through `chekov`. Host routes for Composer, Presence,
-   and Telemetry use their existing forwarded HTTP ports (9081, 9070, and 3132).
+   traffic goes straight to the frontend container through forwarded port 9090,
+   and the OIDC provider (`workflow-oidc`) through forwarded port 9091. Host routes
+   for Composer, Presence, and Telemetry use their existing forwarded HTTP ports
+   (9081, 9070, and 3132).
+
+Sign-in uses a real OAuth flow against an OIDC provider container
+(`OidcProviderContainer` from `@guardian/end-to-end-testing`) at
+`https://workflow-oidc.local.dev-gutools.co.uk`. It accepts any email in
+[fixtures/oidc/users.json](fixtures/oidc/users.json) with any password. The
+pan-domain settings seeded into S3 point at it, and the frontend's e2e config sets
+`auth.skipMultifactorCheck` because the provider cannot assert 2FA.
 
 The diagram shows request paths; service ports inside the Docker stack are
 container ports unless an edge explicitly says "forwarded".
@@ -61,7 +68,7 @@ flowchart LR
 
     subgraph stack["Docker stack"]
       Proxy["chekov<br/>HTTP :80 / HTTPS :443<br/>TLS termination and service discovery"]
-      Auth["Auth redirect (optional)<br/>HTTP :80 / cookie endpoint"]
+      OIDC["workflow-oidc<br/>OIDC provider<br/>HTTP :80"]
       Frontend["workflow-frontend<br/>hostname: workflow<br/>HTTP :9090"]
       Datastore["workflow-datastore<br/>HTTP :9095"]
       BrowserMocks["WireMock<br/>Composer :9081<br/>Presence :9070<br/>Telemetry :3132"]
@@ -72,13 +79,14 @@ flowchart LR
   end
 
   HostBrowser -->|"HTTPS"| HostNginx
-  HostNginx -->|"Workflow: forwarded HTTP :9090"| Auth
-  Auth -->|"Other paths: Workflow hostname"| Proxy
+  HostNginx -->|"Workflow: forwarded HTTP :9090"| Frontend
+  HostNginx -->|"OIDC: forwarded HTTP :9091"| Oidc
   HostNginx -->|"Forwarded HTTP :9081 / :9070 / :3132"| BrowserMocks
 
   Chromium -->|"HTTPS service hostnames"| Proxy
   TestRunner -->|"HTTPS mock admin URLs"| Proxy
   Proxy -->|"HTTP :9090"| Frontend
+  Proxy -->|"HTTP :80"| Oidc
   Proxy -->|"HTTP :9095"| Datastore
   Proxy -->|"HTTP"| BrowserMocks
   Proxy -->|"HTTP :80"| ServiceMocks
@@ -89,8 +97,8 @@ flowchart LR
 
   classDef proxy fill:#0d47a1,stroke:#90caf9,color:#fff;
   classDef mocked fill:#FDDA0D,color:#000;
-  class HostNginx,Proxy,Auth proxy;
-  class BrowserMocks,ServiceMocks,LocalStack mocked;
+  class HostNginx,Proxy proxy;
+  class Oidc,BrowserMocks,ServiceMocks,LocalStack mocked;
 ```
 
 ## Prerequisites
@@ -102,11 +110,13 @@ flowchart LR
   repository. The test setup clones it automatically into
   `e2e-tests/target/workflow-backend/` (see [setup/checkout-datastore](setup/checkout-datastore)).
 - **GHCR access** - Testcontainers pulls the prebuilt Chekov proxy image
-  from `ghcr.io/guardian/chekov/nginx` when it is not cached locally.
-  The image is public, so no login, Chekov checkout, or image build is needed.
+  from `ghcr.io/guardian/chekov/nginx` and the OIDC provider image from
+  `ghcr.io/guardian/end-to-end-testing/oidc-provider` when they are not cached locally.
+  The images are public, so no login, checkout, or image build is needed.
 - **Proxy ports and certificates** - the stack runs Chekov via `ChekovContainer`
   from `@guardian/end-to-end-testing`, reserving container name
-  `chekov` and host ports 80 and 443. Remove any existing container
+  `chekov` and host ports 80 and 443. The frontend and OIDC provider always
+  bind host ports 9090 and 9091. Remove any existing container
   with that name before starting the stack. Chekov issues its TLS certificates
   from the local CA, mounted read-only from `$HOME/.local/share/mkcert`. Its
   logs are written, without secret redaction, to `extra/chekov/`
@@ -137,7 +147,7 @@ set their working directory to `e2e-tests/` automatically.
 
 | Command                | Purpose                                                              |
 | ---------------------- | -------------------------------------------------------------------- |
-| `mise run dev:local`   | Start a reusable Docker stack and host-browser auth proxy            |
+| `mise run dev:local`   | Start a reusable Docker stack for tests and the host browser         |
 | `mise run debug`       | Start the shared stack and stream build and container logs           |
 | `mise run test`        | Generate BDD tests and run Playwright, starting or reusing the stack |
 | `mise run test:ui`     | Run the Playwright UI on port 9099                                   |
@@ -210,8 +220,11 @@ In the dev container, run:
 yarn dev:local
 ```
 
-On the host, open this link `https://workflow.local.dev-gutools.co.uk/cookie` to load
-the authentication cooke and then get redirected to the Workflow dashboard page.
+On the host, open `https://workflow.local.dev-gutools.co.uk` and sign in on the
+OIDC page with any email in [fixtures/oidc/users.json](fixtures/oidc/users.json)
+and any password. Host nginx needs the `workflow-oidc` mapping from
+[nginx/nginx-mapping.yml](../nginx/nginx-mapping.yml); rerun `dev-nginx setup-app`
+after pulling this change.
 
 ### Viewing the reports
 
@@ -275,7 +288,7 @@ e2e/
 ├── setup/             # Stack lifecycle + auth helpers (not test steps)
 │   ├── stackContainers.ts  # Builds/starts/stops the Docker stack via testcontainers
 │   ├── sharedStack.ts      # Reuse a long-running stack across runs
-│   ├── panDomainCookie.ts  # Signs pan-domain auth cookies for test roles
+│   ├── users.ts            # Test roles and the emails they sign in with
 │   ├── panDomainKeys.ts    # Generates the pan-domain signing keypair
 │   ├── run-dev-local.ts    # Boots a shared long-running stack for `yarn dev:local`
 │   └── checkout-datastore  # Clones/updates guardian/workflow backend
@@ -286,6 +299,7 @@ e2e/
 │   ├── dynamodb/      # DynamoDB seed data (e.g. editorial support)
 │   ├── permissions/   # Permission cache fixture (grants/denies workflow_access)
 │   ├── pan-domain-settings/  # Pan-domain auth settings
+│   ├── oidc/                 # Users accepted by the OIDC provider
 │   ├── capi/                 # WireMock stubs for CAPI preview
 │   ├── composer/             # WireMock stubs for the Composer API
 │   ├── preferences/          # WireMock stubs for the Preferences service
@@ -303,7 +317,7 @@ e2e/
 1. **`global-setup.ts`** starts the stack (or reuses a shared one). The stack owns
    its connection details in `target/tmp/e2e-local-stack.json`.
 2. **`steps/fixtures.ts`** reads that file to point every test at the stack,
-   provides a `signIn` helper (pan-domain cookie), a per-scenario `world`
+   provides a `signIn` helper (real OIDC login), a per-scenario `world`
    scratch space, and mock objects (`presence`, `telemetry`, `composerMock`).
 3. **`bddgen`** turns the `.feature` files into runnable Playwright tests using
    the step definitions in `steps/`.
@@ -320,7 +334,7 @@ e2e/
   [`feature-file-step-definitions`](../.github/skills/feature-file-step-definitions/SKILL.md)
   skill for how to add missing steps.
 - **Auth**: use the `signIn` fixture. Roles map to emails in
-  `setup/panDomainCookie.ts`, which must match entries in
+  `setup/users.ts`, which must match entries in `fixtures/oidc/users.json` and
   `fixtures/permissions/permissions.json`.
 - **Mocking**: upstream services inside the stack are seeded via WireMock
   fixtures.

@@ -22,14 +22,11 @@ async function main(): Promise<void> {
 
     try {
         stack = await startLocalStack(e2eRoot, {
-            exposeHostAuth: true,
             signal: shutdown.signal,
             diagnostics,
         });
         shutdown.signal.throwIfAborted();
-        if (stack.authUrl) {
-            console.log(`\nTo authenticate a browser on your host, open: ${stack.authUrl}\nIt sets the auth cookie and redirects to the app.`);
-        }
+        console.log(`\nTo use the stack from a browser on your host, open ${stack.baseUrl} and sign in with any email in fixtures/oidc/users.json (any password).`);
         console.log("Press Ctrl+C to stop.");
         process.stdin.resume();
         await terminated;
