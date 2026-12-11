@@ -8,7 +8,6 @@ import { readSharedStackInfo, writeSharedStackInfo } from "./sharedStack";
 
 const connection = {
     baseUrl: "http://localhost:9091",
-    panDomainPrivateKey: "test-key",
     mockApiUrl: "http://localhost:9080",
     mockComposerApiUrl: "http://localhost:9081",
     mockTelemetryApiUrl: "http://localhost:3132",

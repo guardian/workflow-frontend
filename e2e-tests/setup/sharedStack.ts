@@ -9,7 +9,6 @@ const HEALTHCHECK_TIMEOUT_MS = 2_000;
 
 export type SharedStackInfo = {
     baseUrl: string;
-    panDomainPrivateKey: string;
     mockApiUrl: string;
     mockComposerApiUrl: string;
     mockTelemetryApiUrl: string;
@@ -50,7 +49,6 @@ export function readSharedStackInfo(e2eRoot: string): SharedStackInfo | undefine
         if (
             parsed &&
             typeof parsed.baseUrl === "string" &&
-            typeof parsed.panDomainPrivateKey === "string" &&
             typeof parsed.mockApiUrl === "string" &&
             typeof parsed.mockComposerApiUrl === "string" &&
             typeof parsed.mockTelemetryApiUrl === "string"

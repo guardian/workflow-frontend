@@ -18,7 +18,7 @@
     "@smithy/types" "^4.16.1"
     tslib "^2.6.2"
 
-"@aws-sdk/client-s3@^3.1061.0", "@aws-sdk/client-s3@^3.658.0":
+"@aws-sdk/client-s3@^3.658.0":
   version "3.1096.0"
   resolved "https://registry.npmjs.org/@aws-sdk/client-s3/-/client-s3-3.1096.0.tgz"
   integrity sha512-sEx7KAEtkp1UqOoWQv2baM1rreClZG7o9YE8EfPvYpPBvGad1fQRG3sMHrOPMkIdZ9VjGRl25GiaG1MSeie2Mw==
@@ -47,17 +47,6 @@
     "@smithy/signature-v4" "^5.6.9"
     "@smithy/types" "^4.16.1"
     bowser "^2.11.0"
-    tslib "^2.6.2"
-
-"@aws-sdk/credential-provider-cognito-identity@^3.972.61":
-  version "3.972.61"
-  resolved "https://registry.npmjs.org/@aws-sdk/credential-provider-cognito-identity/-/credential-provider-cognito-identity-3.972.61.tgz"
-  integrity sha512-/tusuLzQ+b3s4Uj/EZR8y6i2kxB06xlEMmNphzfeOORIqnYyOZ2p5HF0vs9jDCIpPLJtyXVEvpHMuD2t6q5IEg==
-  dependencies:
-    "@aws-sdk/nested-clients" "^3.997.36"
-    "@aws-sdk/types" "^3.974.2"
-    "@smithy/core" "^3.29.8"
-    "@smithy/types" "^4.16.1"
     tslib "^2.6.2"
 
 "@aws-sdk/credential-provider-env@^3.972.62":
@@ -165,28 +154,6 @@
     "@aws-sdk/nested-clients" "^3.997.36"
     "@aws-sdk/types" "^3.974.2"
     "@smithy/core" "^3.29.8"
-    "@smithy/types" "^4.16.1"
-    tslib "^2.6.2"
-
-"@aws-sdk/credential-providers@^3.1061.0":
-  version "3.1096.0"
-  resolved "https://registry.npmjs.org/@aws-sdk/credential-providers/-/credential-providers-3.1096.0.tgz"
-  integrity sha512-/n5dcVr37jhxbFqTDL+x9hTSlNKNcsPCTP2qeIva75Tcy3GXvGiYsPAiwnWfxIE97RWIG2AEeDpBulsS41de+A==
-  dependencies:
-    "@aws-sdk/core" "^3.977.1"
-    "@aws-sdk/credential-provider-cognito-identity" "^3.972.61"
-    "@aws-sdk/credential-provider-env" "^3.972.62"
-    "@aws-sdk/credential-provider-http" "^3.972.64"
-    "@aws-sdk/credential-provider-ini" "^3.973.7"
-    "@aws-sdk/credential-provider-login" "^3.972.69"
-    "@aws-sdk/credential-provider-node" "^3.972.73"
-    "@aws-sdk/credential-provider-process" "^3.972.62"
-    "@aws-sdk/credential-provider-sso" "^3.973.6"
-    "@aws-sdk/credential-provider-web-identity" "^3.972.68"
-    "@aws-sdk/nested-clients" "^3.997.36"
-    "@aws-sdk/types" "^3.974.2"
-    "@smithy/core" "^3.29.8"
-    "@smithy/credential-provider-imds" "^4.4.13"
     "@smithy/types" "^4.16.1"
     tslib "^2.6.2"
 
@@ -714,16 +681,6 @@
   integrity sha512-5Xp7esLaXCvSGTaede/16J3qhQo0Q4+z9Mq0Pm8OTjyO5okX+ALCPLPzRcp7bNhBa/DFFfaogwKMycWeXsskfA==
   dependencies:
     listr2 "10.2.2"
-
-"@guardian/pan-domain-node@^1.2.4":
-  version "1.2.5"
-  resolved "https://registry.npmjs.org/@guardian/pan-domain-node/-/pan-domain-node-1.2.5.tgz"
-  integrity sha512-0gCn3ZQASmhhWWw+zP0/W6KbXPRamnwc/LvG7h5wh2qtFyckxcB9TWAibhOEgdodSsXVin1DuQys4qEfbnKvgg==
-  dependencies:
-    "@aws-sdk/client-s3" "^3.1061.0"
-    "@aws-sdk/credential-providers" "^3.1061.0"
-    cookie "^0.4.1"
-    ini "6.0.0"
 
 "@isaacs/cliui@^8.0.2":
   version "8.0.2"
@@ -1568,11 +1525,6 @@ compress-commons@^6.0.2:
     normalize-path "^3.0.0"
     readable-stream "^4.0.0"
 
-cookie@^0.4.1:
-  version "0.4.2"
-  resolved "https://registry.npmjs.org/cookie/-/cookie-0.4.2.tgz"
-  integrity sha512-aSWTXFzaKWkvHO1Ny/s+ePFpvKsPnjc551iI41v3ny/ow6tBG5Vd+FuqGNhh1LxOmVzOlGUriIlOaokOvhaStA==
-
 core-util-is@~1.0.0:
   version "1.0.3"
   resolved "https://registry.npmjs.org/core-util-is/-/core-util-is-1.0.3.tgz"
@@ -1894,11 +1846,6 @@ inherits@^2.0.3, inherits@^2.0.4, inherits@~2.0.3:
   version "2.0.4"
   resolved "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz"
   integrity sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==
-
-ini@6.0.0:
-  version "6.0.0"
-  resolved "https://registry.npmjs.org/ini/-/ini-6.0.0.tgz"
-  integrity sha512-IBTdIkzZNOpqm7q3dRqJvMaldXjDHWkEDfrwGEQTs5eaQMWV+djAhR+wahyNNMAa+qpbDUhBMVt4ZKNwpPm7xQ==
 
 is-docker@^3.0.0:
   version "3.0.0"
