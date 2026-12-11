@@ -284,9 +284,9 @@ e2e-tests/
 │   │   ├── containers.ts   # Container definitions
 │   │   └── seed-*.ts       # Data seeding helpers
 │   └── checkout-datastore  # Clones/updates guardian/workflow backend
-├── container-images/  # Startup scripts for containers in the stack
+├── container-images/  # Container startup scripts and nginx auth template
 ├── fixtures/          # Test data and config seeded into the stack
-│   ├── conf/          # workflow-frontend + backend config for the local stack
+│   ├── conf/          # Workflow frontend Play config for the local stack
 │   ├── db/            # Postgres seed CSVs (sections, desks, stubs…)
 │   ├── dynamodb/      # DynamoDB seed data (e.g. editorial support)
 │   ├── permissions/   # Permission cache fixture (grants/denies workflow_access)
