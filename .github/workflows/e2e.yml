@@ -31,8 +31,8 @@ jobs:
           fetch-depth: 0
       # The e2e stack builds the real Datastore service from a
       # guardian/workflow checkout. Locally this is done by
-      # e2e-tests/scripts/checkout-datastore; in CI we clone it here instead.
-      # stackContainers.ts looks for it at e2e-tests/target/workflow-backend.
+      # e2e-tests/setup/checkout-datastore; in CI we clone it here instead.
+      # The stack looks for it at e2e-tests/target/workflow-backend.
       - name: Check out guardian/workflow (Datastore service)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
