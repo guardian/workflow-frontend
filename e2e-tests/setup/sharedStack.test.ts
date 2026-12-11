@@ -26,26 +26,28 @@ test("teardown waits for interrupted startup to clean up and log the error", asy
     const interruption = new Error("Local stack interrupted by SIGINT");
     let finishCleanup!: () => void;
     const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
-    const setup = assert.rejects(trackSetup(prepareTestStack(root, async (_root, options) => {
+
+    const setup = trackSetup(prepareTestStack(root, async (_root, options) => {
         assert.equal(options?.signal, shutdown.signal);
         await cleanup;
         shutdown.signal.throwIfAborted();
         throw new Error("Expected stack startup to be interrupted");
-    }, logRoot, shutdown.signal)), (error) => error === interruption);
+    }, logRoot, shutdown.signal));
+    const setupRejected = assert.rejects(setup, (error) => error === interruption);
 
     shutdown.abort(interruption);
-    let teardownFinished = false;
-    const teardown = globalTeardown().then(() => { teardownFinished = true; });
+    const teardown = globalTeardown();
+
     try {
-        await setImmediate();
-        assert.equal(teardownFinished, false);
+        assert.equal(await Promise.race([teardown, setImmediate("pending")]), "pending");
     } finally {
         finishCleanup();
-        await Promise.all([setup, teardown]);
+        await Promise.all([setupRejected, teardown]);
     }
 
     const [runId] = fs.readdirSync(logRoot);
     const log = fs.readFileSync(path.join(logRoot, runId, "stack.log"), "utf8");
+
     assert.match(log, /setup:stack\s+FAILED/);
     assert.match(log, /Local stack interrupted by SIGINT/);
 });
