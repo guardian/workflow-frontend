@@ -260,26 +260,31 @@ E2E_DEBUG=1 yarn dev:local
 
 `yarn dev:debug` (or `mise run debug`) enables this output for the shared stack.
 
-Workflow defines its startup and cleanup tasks in [setup/stackContainers.ts](setup/stackContainers.ts).
+Workflow defines its startup and cleanup tasks in [setup/stack/index.ts](setup/stack/index.ts).
 [`@guardian/end-to-end-testing`](https://github.com/guardian/end-to-end-testing)
 runs the tasks, tracks the resources they start, and writes stack diagnostics.
 
 ## Folder structure
 
 ```
-e2e/
+e2e-tests/
 ├── features/          # Gherkin .feature files (one per behaviour area)
 ├── steps/             # Step definitions + Playwright fixtures wiring features to code
 │   ├── fixtures.ts    # Shared test fixtures (stack connection, signIn, mocks, world)
 │   └── shared/        # Network-level mocks (presence, telemetry, composer)
 ├── setup/             # Stack lifecycle + auth helpers (not test steps)
-│   ├── stackContainers.ts  # Builds/starts/stops the Docker stack via testcontainers
-│   ├── sharedStack.ts      # Reuse a long-running stack across runs
-│   ├── panDomainCookie.ts  # Signs pan-domain auth cookies for test roles
-│   ├── panDomainKeys.ts    # Generates the pan-domain signing keypair
-│   ├── run-dev-local.ts    # Boots a shared long-running stack for `yarn dev:local`
+│   ├── global-setup.ts     # Starts or reuses the stack for Playwright
+│   ├── global-teardown.ts  # Stops a stack started by Playwright
+│   ├── dev.ts              # Boots a shared stack for `yarn dev:local`
+│   ├── shared-stack.ts     # Reuse a long-running stack across runs
+│   ├── pan-domain-cookie.ts
+│   ├── pan-domain-keys.ts
+│   ├── stack/
+│   │   ├── index.ts        # Stack startup and cleanup
+│   │   ├── containers.ts   # Container definitions
+│   │   └── seed-*.ts       # Data seeding helpers
 │   └── checkout-datastore  # Clones/updates guardian/workflow backend
-├── images/            # Startup scripts for containers in the stack
+├── container-images/  # Startup scripts for containers in the stack
 ├── fixtures/          # Test data and config seeded into the stack
 │   ├── conf/          # workflow-frontend + backend config for the local stack
 │   ├── db/            # Postgres seed CSVs (sections, desks, stubs…)
@@ -292,21 +297,20 @@ e2e/
 │   ├── presence/             # WireMock stub for the presence client library
 │   ├── tagmanager/           # WireMock stubs for Tag Manager
 │   ├── telemetry/            # WireMock stubs for user telemetry
-├── global-setup.ts    # Playwright global setup: start/reuse stack
 ├── playwright.config.ts
-├── mise.toml          # Pinned Node.js version
+├── target/            # Generated specs, results, reports, logs and Datastore checkout
 └── package.json       # Scripts and dev dependencies
 ```
 
 ## How a test run fits together
 
-1. **`global-setup.ts`** starts the stack (or reuses a shared one). The stack owns
+1. **`setup/global-setup.ts`** starts the stack (or reuses a shared one). The stack owns
    its connection details in `target/tmp/e2e-local-stack.json`.
 2. **`steps/fixtures.ts`** reads that file to point every test at the stack,
    provides a `signIn` helper (pan-domain cookie), a per-scenario `world`
    scratch space, and mock objects (`presence`, `telemetry`, `composerMock`).
 3. **`bddgen`** turns the `.feature` files into runnable Playwright tests using
-   the step definitions in `steps/`.
+  the step definitions in `steps/` and writes them to `target/.features-gen/`.
 4. Playwright runs the scenarios against Chromium.
 
 ## Writing tests
@@ -320,7 +324,7 @@ e2e/
   [`feature-file-step-definitions`](../.github/skills/feature-file-step-definitions/SKILL.md)
   skill for how to add missing steps.
 - **Auth**: use the `signIn` fixture. Roles map to emails in
-  `setup/panDomainCookie.ts`, which must match entries in
+  `setup/pan-domain-cookie.ts`, which must match entries in
   `fixtures/permissions/permissions.json`.
 - **Mocking**: upstream services inside the stack are seeded via WireMock
   fixtures.

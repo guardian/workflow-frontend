@@ -1,14 +1,14 @@
 import { Given, When, Then, Before, expect } from "./fixtures";
 import { DataTable } from "playwright-bdd";
 import type { Page, Locator } from "@playwright/test";
-import type { PresenceMock, PresencePerson, PresenceEntry, PresenceLocation  } from "./shared/presenceMock";
+import type { PresenceMock, PresencePerson, PresenceEntry, PresenceLocation  } from "./shared/presence-mock";
 import type { PersonWithLocation, World } from "./fixtures";
 
 
 /**
  * These steps drive the real presence indicators rendered on content-list rows.
  * Presence state is injected through the mocked presence client (see
- * ./support/presenceMock.ts) and validated by reading the actual DOM.
+ * ./shared/presence-mock.ts) and validated by reading the actual DOM.
  */
 
 // Content items served by the mock datastore (e2e/fixtures/datastore-responses/
