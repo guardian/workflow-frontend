@@ -3,7 +3,6 @@
 .git
 **/node_modules
 **/target
+e2e-tests/.features-gen
 logs
 public/build
-e2e-tests/test-results
-e2e-tests/playwright-report

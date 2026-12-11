@@ -2,7 +2,7 @@ import { createStackDiagnostics } from "@guardian/end-to-end-testing";
 import { once } from "node:events";
 import { constants } from "node:os";
 import { E2E_LOG_ROOT } from "./constants";
-import { startLocalStack, type LocalStack } from "./stackContainers";
+import { startLocalStack, type LocalStack } from "./stack";
 
 async function main(): Promise<void> {
     const e2eRoot = process.cwd();

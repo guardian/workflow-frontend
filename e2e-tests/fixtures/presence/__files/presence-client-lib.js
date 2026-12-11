@@ -2,7 +2,7 @@
 // mock-presence WireMock container in place of the real external lib. It
 // fulfils the `presenceClient` contract without any WebSocket: startConnection()
 // resolves immediately and exposes window.__presenceMock__ so e2e tests can push
-// presence updates directly (see e2e-tests/fixtures/presence/presenceMock.ts).
+// presence updates directly (see e2e-tests/steps/shared/presence-mock.ts).
 (function () {
   window.presenceClient = function (endpoint, person) {
     var handlers = {};

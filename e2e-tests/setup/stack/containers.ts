@@ -237,7 +237,7 @@ export function authRedirectContainer({
             {
                 source: path.join(
                     e2eRoot,
-                    "fixtures/auth-redirect/auth-redirect.conf.template",
+                    "container-images/auth-redirect.conf.template",
                 ),
                 target: "/etc/nginx/templates/default.conf.template",
                 mode: "ro",
@@ -270,7 +270,7 @@ export function workflowContainer({
         caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
         baseDomain: BASE_DOMAIN,
     })
-        .withCommand(["mise", "exec", "--", "bash", "e2e-tests/images/start-workflow-frontend"])
+        .withCommand(["mise", "exec", "--", "bash", "e2e-tests/container-images/start-workflow-frontend"])
         .withEnvironment({
             AWS_ENDPOINT_URL_S3: `https://${S3_ENDPOINT_HOST}`,
             AWS_ENDPOINT_URL_DYNAMODB: `https://${LOCALSTACK_ROUTE_HOST}`,

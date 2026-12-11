@@ -6,8 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { GenericContainer, Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
-import { readSharedStackInfo, writeSharedStackInfo } from "./sharedStack";
-import { startLocalStack } from "./stackContainers";
+import { readSharedStackInfo, writeSharedStackInfo } from "../shared-stack";
+import { startLocalStack } from "./index";
 
 test("interrupted startup waits for containers and preserves the interruption when cleanup fails", { timeout: 5_000 }, async (context) => {
     context.mock.method(console, "log", () => { });

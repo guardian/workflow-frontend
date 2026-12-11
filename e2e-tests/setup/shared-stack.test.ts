@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { prepareTestStack } from "../global-setup";
-import globalTeardown from "../global-teardown";
-import { readSharedStackInfo, writeSharedStackInfo } from "./sharedStack";
+import { prepareTestStack } from "./global-setup";
+import globalTeardown from "./global-teardown";
+import { readSharedStackInfo, writeSharedStackInfo } from "./shared-stack";
 import { trackSetup } from "./state";
 
 const connection = {

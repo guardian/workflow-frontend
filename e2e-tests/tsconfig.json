@@ -9,8 +9,7 @@
     "types": ["node"]
   },
   "include": [
-    "global-setup.ts",
-    "setup/run-dev-local.ts",
-    "setup/*.test.ts"
+    "playwright.config.ts",
+    "setup/**/*.ts"
   ]
 }

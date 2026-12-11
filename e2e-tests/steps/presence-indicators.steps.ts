@@ -1,18 +1,17 @@
 import { Given, When, Then, Before, expect } from "./fixtures";
 import { DataTable } from "playwright-bdd";
 import type { Page, Locator } from "@playwright/test";
-import type { PresenceMock, PresencePerson, PresenceEntry, PresenceLocation  } from "./shared/presenceMock";
+import type { PresenceMock, PresencePerson, PresenceEntry, PresenceLocation } from "./shared/presence-mock";
 import type { PersonWithLocation, World } from "./fixtures";
 
 
 /**
  * These steps drive the real presence indicators rendered on content-list rows.
  * Presence state is injected through the mocked presence client (see
- * ./support/presenceMock.ts) and validated by reading the actual DOM.
+ * ./shared/presence-mock.ts) and validated by reading the actual DOM.
  */
 
-// Content items served by the mock datastore (e2e/fixtures/datastore-responses/
-// workflow-list.json). We target them by row id (`#stub-<id>`) and push presence
+// Content items seeded into the local Datastore. Target them by row id (`#stub-<id>`) and push presence
 // for their composerId (the presence subscription id).
 const CONTENT = {
     primary: { stubId: 66080, composerId: "6942e9ec8f08c24dd46036a8" },
@@ -49,8 +48,8 @@ function entriesFor(people: PersonWithLocation[]): PresenceEntry[] {
         locations: [location],
     }));
 }
- 
-function nameToPerson(name: string, email ?: string): PresencePerson {
+
+function nameToPerson(name: string, email?: string): PresencePerson {
     const parts = name.trim().split(/\s+/);
     const firstName = parts[0];
     const lastName = parts.slice(1).join(" ");
