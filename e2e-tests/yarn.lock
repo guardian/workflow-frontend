@@ -708,10 +708,10 @@
     protobufjs "^7.5.5"
     yargs "^17.7.2"
 
-"@guardian/end-to-end-testing@0.4.1":
-  version "0.4.1"
-  resolved "https://registry.yarnpkg.com/@guardian/end-to-end-testing/-/end-to-end-testing-0.4.1.tgz#32b12dee0aedfc5241c8f540b5d3fb40f6aa19dd"
-  integrity sha512-fiYBsfMcXA7yWOfeHznhHdSIStYlRmegizfWcPCGJiIbBoQBTTvF1TIDWryZHYO6AW5+AfDHpQ+xT+vwjSMj/Q==
+"@guardian/end-to-end-testing@0.0.0-canary-20261211143048":
+  version "0.0.0-canary-20261211143048"
+  resolved "https://registry.yarnpkg.com/@guardian/end-to-end-testing/-/end-to-end-testing-0.0.0-canary-20261211143048.tgz#3380aaf8aefc878e4870b0fe04df7efca05f13a3"
+  integrity sha512-5Xp7esLaXCvSGTaede/16J3qhQo0Q4+z9Mq0Pm8OTjyO5okX+ALCPLPzRcp7bNhBa/DFFfaogwKMycWeXsskfA==
   dependencies:
     listr2 "10.2.2"
 

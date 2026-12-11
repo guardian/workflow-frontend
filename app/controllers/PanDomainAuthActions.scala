@@ -24,7 +24,7 @@ trait PanDomainAuthActions extends AuthActions with Results with Logging {
 
   override def validateUser(authedUser: AuthenticatedUser): Boolean = {
     val isValid = (authedUser.user.emailDomain == "guardian.co.uk") &&
-      (authedUser.multiFactor || (config.no2faUser.nonEmpty && config.no2faUser == authedUser.user.email))
+      (config.skipMultifactorCheck || authedUser.multiFactor || (config.no2faUser.nonEmpty && config.no2faUser == authedUser.user.email))
 
     val hasAnyWorkflowPermission = hasAtLeastAccessPermission(authedUser.user.email)
 

@@ -114,6 +114,10 @@ class Config(playConfig: Configuration) extends AwsInstanceTags with Logging {
 
   lazy val no2faUser: String = "composer.test@guardian.co.uk"
 
+  // Only honoured in DEV so the flag can never disable 2FA in CODE or PROD.
+  lazy val skipMultifactorCheck: Boolean =
+    isDev && playConfig.getOptional[Boolean]("auth.skipMultifactorCheck").getOrElse(false)
+
   lazy val editorialSupportDynamoTable: String = stage match {
     case Prod => "editorial-support-PROD"
     case _ => "editorial-support-CODE"
