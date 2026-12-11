@@ -237,7 +237,7 @@ export function authRedirectContainer({
             {
                 source: path.join(
                     e2eRoot,
-                    "fixtures/auth-redirect/auth-redirect.conf.template",
+                    "container-images/auth-redirect.conf.template",
                 ),
                 target: "/etc/nginx/templates/default.conf.template",
                 mode: "ro",
