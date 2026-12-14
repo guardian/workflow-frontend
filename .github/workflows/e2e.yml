@@ -100,7 +100,7 @@ jobs:
       - name: Run Playwright tests
         env:
           NODE_EXTRA_CA_CERTS: ${{ steps.local-ca.outputs.certificate }}
-        run: yarn bddgen && yarn playwright test
+        run: yarn test:ci
 
       - name: Chromatic - Workflow Frontend
         if: contains(github.event.pull_request.labels.*.name, 'run_chromatic')

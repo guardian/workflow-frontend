@@ -68,14 +68,19 @@ dir = "{{config_root}}"
 run = "sh e2e-tests/setup/chekov-proxy.sh"
 
 [tasks.debug]
-description = "Start the reusable e2e stack with detailed build and container logs"
+description = "Run e2e tests with detailed stack logs"
 dir = "{{config_root}}/e2e-tests"
-run = "yarn dev:debug"
+run = "yarn debug"
 
 [tasks.test]
 description = "Generate BDD tests and run Playwright (starts or reuses the stack)"
 dir = "{{config_root}}/e2e-tests"
 run = "yarn test"
+
+[tasks."test:ci"]
+description = "Run e2e tests against the CI-provisioned checkout and CA"
+dir = "{{config_root}}/e2e-tests"
+run = "yarn test:ci"
 
 [tasks."test:ui"]
 description = "Run Playwright UI on port 9099"
@@ -86,3 +91,8 @@ run = "yarn test:ui"
 description = "Serve the Playwright HTML report on port 9098"
 dir = "{{config_root}}/e2e-tests"
 run = "yarn test:report"
+
+[tasks.help]
+description = "List e2e package scripts"
+dir = "{{config_root}}/e2e-tests"
+run = "yarn run help"
