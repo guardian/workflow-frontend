@@ -6,7 +6,12 @@ if ! command -v corepack >/dev/null; then
 	npm install -g corepack
 fi
 corepack enable
-yarn build-dev &
+mode="${1:-dev}"
+if [[ "$mode" == "prod" ]]; then
+	yarn build
+else
+	yarn build-dev &
+fi
 
 # Inside Docker, localhost points at this container, not the host machine.
 export AWS_ENDPOINT_URL_S3="${AWS_ENDPOINT_URL_S3:-http://s3.localstack:4566}"
@@ -44,4 +49,12 @@ unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 # Work around sporadic Graal/JVMCI compilation assertion failures in this Docker runtime.
 # Prefer SBT_OPTS here so these JVM flags apply directly to the sbt JVM process."
 export LOCAL_E2E_TEST="true"
-exec sbt -Dlocal=true "-Dconfig.file=e2e-tests/fixtures/conf/workflow-frontend-application.local.conf" run
+config_file="$PWD/e2e-tests/fixtures/conf/workflow-frontend-application.local.conf"
+if [[ "$mode" == "prod" ]]; then
+	sbt -batch stage
+	play_secret=$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')
+	exec target/universal/stage/bin/workflow-frontend -Dhttp.port=9090 -Dlocal=true \
+		"-Dconfig.file=$config_file" "-Dplay.http.secret.key=$play_secret"
+fi
+
+exec sbt -Dlocal=true "-Dconfig.file=$config_file" run

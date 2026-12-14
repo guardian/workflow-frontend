@@ -62,6 +62,11 @@ description = "Start a reusable Docker e2e stack and host-browser auth proxy"
 dir = "{{config_root}}/e2e-tests"
 run = "yarn dev:local"
 
+[tasks."dev:local:prod"]
+description = "Start the local stack with a staged production frontend"
+dir = "{{config_root}}/e2e-tests"
+run = "yarn dev:local:prod"
+
 [tasks."debug:chekov"]
 description = "Run the Chekov HTTP proxy (optional port argument; default 9099)"
 dir = "{{config_root}}"

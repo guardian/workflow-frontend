@@ -133,15 +133,16 @@ the e2e dependencies and Playwright Chromium automatically.
 Run `mise run test` from the repository root. The e2e tasks set their working
 directory to `e2e-tests/` automatically.
 
-| Command                | Purpose                                                              |
-| ---------------------- | -------------------------------------------------------------------- |
-| `mise run dev:local`   | Start a reusable Docker stack and host-browser auth proxy            |
-| `mise run debug`       | Run the suite with detailed stack logs                               |
-| `mise run test`        | Generate BDD tests and run Playwright, starting or reusing the stack |
-| `mise run test:ci`     | Run the suite with the CI-provisioned Datastore checkout and CA      |
-| `mise run test:ui`     | Run the Playwright UI on port 9099                                   |
-| `mise run test:report` | Serve the Playwright HTML report on port 9098                        |
-| `mise run help`        | List the e2e package scripts                                         |
+| Command                   | Purpose                                                              |
+| ------------------------- | -------------------------------------------------------------------- |
+| `mise run dev:local`      | Start a reusable Docker stack and host-browser auth proxy            |
+| `mise run dev:local:prod` | Start the same stack with a staged production frontend               |
+| `mise run debug`          | Run the suite with detailed stack logs                               |
+| `mise run test`           | Generate BDD tests and run Playwright, starting or reusing the stack |
+| `mise run test:ci`        | Run the suite with the CI-provisioned Datastore checkout and CA      |
+| `mise run test:ui`        | Run the Playwright UI on port 9099                                   |
+| `mise run test:report`    | Serve the Playwright HTML report on port 9098                        |
+| `mise run help`           | List the e2e package scripts                                         |
 
 The equivalent Yarn commands below remain available.
 Run these Yarn commands from the `e2e-tests/` folder.
@@ -168,6 +169,10 @@ APIs) all run as containers, and so does the workflow-frontend app itself. The
 app is built and run as a container, mounting the sources live so `sbt run` +
 `yarn build-dev` (webpack watch) reload edits to Scala or frontend assets
 without rebuilding the image.
+
+Use `mise run dev:local:prod` to build production assets and run the staged Play
+frontend instead of the watch build. It uses the same local mocks and auth proxy;
+restart the stack to pick up source changes.
 
 ### Use host's browser to access Playwright UI
 
@@ -262,6 +267,8 @@ The terminal prints progress and the log directory.
 | --- | --- |
 | `E2E_PROGRESS=plain` | Print line-by-line progress in an interactive terminal. |
 | `E2E_DEBUG=1` | Stream detailed stack and container logs. Set by `mise run debug`. |
+| `SLOWMO=<ms>` | Slow down each Playwright browser action. |
+| `STEP_DELAY=<ms>` | Pause after each Gherkin step. |
 
 To stream logs from a reusable stack, start it with
 `E2E_DEBUG=1 mise run dev:local`. A test run that reuses an existing stack does

@@ -6,10 +6,13 @@
     "skipLibCheck": true,
     "target": "ES2022",
     "module": "CommonJS",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "playwright.config.ts",
-    "setup/**/*.ts"
+    "setup/**/*.ts",
+    "steps/fixtures.ts"
   ]
 }

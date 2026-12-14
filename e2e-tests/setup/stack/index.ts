@@ -61,6 +61,7 @@ export type LocalStack = {
 export interface StartLocalStackOptions {
     signal?: AbortSignal;
     diagnostics?: StackDiagnostics;
+    mode?: "dev" | "prod";
     /**
      * Front the stack with a container that sets the pan-domain auth cookie on
      * /cookie and proxies all other paths to the frontend container, so
@@ -74,7 +75,7 @@ export async function startLocalStack(
     e2eRoot: string,
     options: StartLocalStackOptions = {},
 ): Promise<LocalStack> {
-    const { exposeHostAuth = false, signal } = options;
+    const { exposeHostAuth = false, mode = "dev", signal } = options;
     const diagnostics = options.diagnostics ?? createStackDiagnostics(E2E_LOG_ROOT);
     const resources = createStackResourceTracker();
     const startup = new AbortController();
@@ -146,7 +147,8 @@ export async function startLocalStack(
                 ]),
             ]),
             parallel("Applications and mocks", [
-                step("start:workflow", (context) => startContainer("workflow", workflowContainer(containerOptions(context)))),
+                step("start:workflow", (context) => startContainer("workflow",
+                    workflowContainer({ ...containerOptions(context), mode }))),
                 step("start:datastore", (context) => startContainer("datastore", datastoreContainer(containerOptions(context)))),
                 ...Object.values(MOCK_WIREMOCK_CONFIGS).map((config) =>
                     step(`start:${config.name}`, (context) => startContainer(config.name,

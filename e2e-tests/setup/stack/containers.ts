@@ -258,7 +258,8 @@ export function authRedirectContainer({
 export function workflowContainer({
     e2eRoot,
     network,
-}: ContainerOptions & { e2eRoot: string }): GenericContainer {
+    mode,
+}: ContainerOptions & { e2eRoot: string; mode: "dev" | "prod" }): GenericContainer {
     return new ApplicationContainer({
         name: FRONTEND_NAME,
         network,
@@ -270,7 +271,7 @@ export function workflowContainer({
         caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
         baseDomain: BASE_DOMAIN,
     })
-        .withCommand(["mise", "exec", "--", "bash", "e2e-tests/container-images/start-workflow-frontend"])
+        .withCommand(["mise", "exec", "--", "bash", "e2e-tests/container-images/start-workflow-frontend", mode])
         .withEnvironment({
             AWS_ENDPOINT_URL_S3: `https://${S3_ENDPOINT_HOST}`,
             AWS_ENDPOINT_URL_DYNAMODB: `https://${LOCALSTACK_ROUTE_HOST}`,
