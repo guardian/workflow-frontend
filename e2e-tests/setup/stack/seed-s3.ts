@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { PanDomainKeys } from "../panDomainKeys";
+import type { PanDomainKeys } from "../pan-domain-keys";
 import { StartedTestContainer } from "testcontainers";
 
 // S3 objects the app reads on startup: the permissions cache and the pan-domain

@@ -1,6 +1,6 @@
 import { Given, When, Then, expect } from "./fixtures";
 import type { Page, Locator } from "@playwright/test";
-import type { ComposerMock } from "./shared/composerApiMock";
+import type { ComposerMock } from "./shared/composer-api-mock";
 
 /**
  * Steps driving the dashboard "Create new" dropdown and the stub modal it opens.

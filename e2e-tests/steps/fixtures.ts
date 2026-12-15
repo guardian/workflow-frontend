@@ -3,11 +3,11 @@ import { test as chromaticTest } from '@chromatic-com/playwright';
 import { test as base, createBdd } from "playwright-bdd";
 import { mergeTests } from '@playwright/test';
 import { expect } from "@chromatic-com/playwright";
-import { createPanDomainCookie, type Role } from "../setup/panDomainCookie";
-import { readSharedStackInfo, type SharedStackInfo } from "../setup/sharedStack";
-import { installPresenceMock, type PresenceMock, type PresencePerson, type PresenceLocation } from "./shared/presenceMock";
-import { mockTelemetry, type TelemetryMock } from "./shared/telemetryMock";
-import { mockComposer, type ComposerMock } from "./shared/composerApiMock";
+import { createPanDomainCookie, type Role } from "../setup/pan-domain-cookie";
+import { readSharedStackInfo, type SharedStackInfo } from "../setup/shared-stack";
+import { installPresenceMock, type PresenceMock, type PresencePerson, type PresenceLocation } from "./shared/presence-mock";
+import { mockTelemetry, type TelemetryMock } from "./shared/telemetry-mock";
+import { mockComposer, type ComposerMock } from "./shared/composer-api-mock";
 import { SCENARIO_HEADER } from "./shared/scenario";
 import { randomUUID } from "crypto";
 

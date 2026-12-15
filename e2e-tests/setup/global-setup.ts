@@ -1,8 +1,9 @@
 import { createStackDiagnostics } from "@guardian/end-to-end-testing";
-import { E2E_LOG_ROOT } from "./setup/constants";
-import { startLocalStack } from "./setup/stackContainers";
-import { checkSharedStack, readSharedStackInfo } from "./setup/sharedStack";
-import { trackSetup } from "./setup/state";
+import path from "node:path";
+import { E2E_LOG_ROOT } from "./constants";
+import { checkSharedStack, readSharedStackInfo } from "./shared-stack";
+import { startLocalStack } from "./stack";
+import { trackSetup } from "./state";
 
 export async function prepareTestStack(
     e2eRoot: string,
@@ -50,7 +51,7 @@ export default async function globalSetup(): Promise<void> {
     process.on("SIGTERM", interrupt);
 
     try {
-        await trackSetup(prepareTestStack(__dirname, startLocalStack, E2E_LOG_ROOT, shutdown.signal));
+        await trackSetup(prepareTestStack(path.resolve(__dirname, ".."), startLocalStack, E2E_LOG_ROOT, shutdown.signal));
     } finally {
         process.off("SIGINT", interrupt);
         process.off("SIGTERM", interrupt);

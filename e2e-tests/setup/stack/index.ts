@@ -9,14 +9,14 @@ import {
     type StackDiagnostics,
 } from "@guardian/end-to-end-testing";
 import { Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
-import { E2E_LOG_ROOT } from "./constants";
-import { generatePanDomainKeys } from "./panDomainKeys";
-import { createPanDomainCookie } from "./panDomainCookie";
-import { seedDatabase } from "./stack/seedDatabase";
-import { seedS3 } from "./stack/seedS3";
-import { seedSecrets } from "./stack/seedSecrets";
-import { seedDynamodb } from "./stack/seedDynamodb";
-import { clearSharedStackInfo, writeSharedStackInfo } from "./sharedStack";
+import { E2E_LOG_ROOT } from "../constants";
+import { generatePanDomainKeys } from "../pan-domain-keys";
+import { createPanDomainCookie } from "../pan-domain-cookie";
+import { seedDatabase } from "./seed-database";
+import { seedS3 } from "./seed-s3";
+import { seedSecrets } from "./seed-secrets";
+import { seedDynamodb } from "./seed-dynamodb";
+import { clearSharedStackInfo, writeSharedStackInfo } from "../shared-stack";
 import {
     awsContainer,
     mockWiremockContainer,
@@ -30,7 +30,7 @@ import {
     CAPI_HOSTNAME,
     COMPOSER_HOSTNAME,
     TELEMETRY_HOSTNAME,
-} from "./stack/containers";
+} from "./containers";
 
 type StartupContext = {
     network?: StartedNetwork;
