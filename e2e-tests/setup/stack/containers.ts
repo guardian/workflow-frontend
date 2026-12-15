@@ -257,8 +257,7 @@ export function workflowContainer({
     e2eRoot,
     network,
     mode,
-    oidcIpAddress,
-}: ContainerOptions & { e2eRoot: string; mode: "dev" | "prod"; oidcIpAddress: string }): GenericContainer {
+}: ContainerOptions & { e2eRoot: string; mode: "dev" | "prod" }): GenericContainer {
     return new ApplicationContainer({
         name: FRONTEND_NAME,
         network,
@@ -272,7 +271,6 @@ export function workflowContainer({
         projectContainerPath: "/workflow-frontend",
         caRootCertFile: CA_ROOT_CERT_FILE,
         baseDomain: BASE_DOMAIN,
-        mockedTwoFactorCheckApi: oidcIpAddress,
     })
         .withCommand(["mise", "exec", "--", "bash", "e2e-tests/container-images/start-workflow-frontend", mode])
         .withEnvironment({

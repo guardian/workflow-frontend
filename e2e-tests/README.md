@@ -53,8 +53,9 @@ pan-domain settings seeded into S3 point at it.
 
 Panda's 2FA check never reaches Google. The same container serves a mock of the
 Google token and Directory `hasMember` endpoints over HTTPS, using a certificate
-issued from the local mkcert CA. The frontend container resolves
-`oauth2.googleapis.com` and `admin.googleapis.com` to it, and users with
+issued from the local mkcert CA. The container takes the hostnames of the Google
+Directory API (and its OAuth token endpoint) as Docker network aliases, so the
+frontend container reaches it instead of Google, and users with
 `"multifactor": true` in the users file are in the mock 2FA group. The pan-domain
 settings point panda at a throwaway signing key,
 [fixtures/pan-domain-settings/mock-2fa-check-signing-key.p12](fixtures/pan-domain-settings/mock-2fa-check-signing-key.p12),
@@ -100,7 +101,7 @@ flowchart LR
   Proxy -->|"HTTP :80"| ServiceMocks
 
   Frontend -->|"HTTPS service URLs via host-gateway"| Proxy
-  Frontend -->|"Mock Google 2FA check HTTPS :443 via /etc/hosts"| OIDC
+  Frontend -->|"Mock Google 2FA check HTTPS :443 via network aliases"| OIDC
   Frontend -->|"Direct HTTP :4566"| LocalStack
   Datastore -->|"Direct PostgreSQL connection"| Postgres
 
