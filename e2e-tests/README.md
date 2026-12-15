@@ -49,8 +49,14 @@ Sign-in uses a real OAuth flow against an OIDC provider container
 (`OidcProviderContainer` from `@guardian/end-to-end-testing`) at
 `https://workflow-oidc.local.dev-gutools.co.uk`. It accepts any email in
 [fixtures/oidc/users.json](fixtures/oidc/users.json) with any password. The
-pan-domain settings seeded into S3 point at it, and the frontend's e2e config sets
-`auth.skipMultifactorCheck` because the provider cannot assert 2FA.
+pan-domain settings seeded into S3 point at it.
+
+Panda's 2FA check runs against a mocked Google Directory API: the same container mocks the Google token and
+Directory `hasMember` endpoints over HTTPS, using a certificate issued from the
+local mkcert CA. The frontend container resolves `oauth2.googleapis.com` and
+`admin.googleapis.com` to it, and users with `"multifactor": true` in the users
+file are in the 2FA group. Panda signs its token request with the throwaway key in
+[fixtures/pan-domain-settings/google-service-account.p12](fixtures/pan-domain-settings/google-service-account.p12).
 
 The diagram shows request paths; service ports inside the Docker stack are
 container ports unless an edge explicitly says "forwarded".
@@ -68,7 +74,7 @@ flowchart LR
 
     subgraph stack["Docker stack"]
       Proxy["chekov<br/>HTTP :80 / HTTPS :443<br/>TLS termination and service discovery"]
-      OIDC["workflow-oidc<br/>OIDC provider<br/>HTTP :80"]
+      OIDC["workflow-oidc<br/>OIDC provider :8080<br/>Google 2FA check mock :443"]
       Frontend["workflow-frontend<br/>hostname: workflow<br/>HTTP :9090"]
       Datastore["workflow-datastore<br/>HTTP :9095"]
       BrowserMocks["WireMock<br/>Composer :9081<br/>Presence :9070<br/>Telemetry :3132"]
@@ -80,25 +86,26 @@ flowchart LR
 
   HostBrowser -->|"HTTPS"| HostNginx
   HostNginx -->|"Workflow: forwarded HTTP :9090"| Frontend
-  HostNginx -->|"OIDC: forwarded HTTP :9091"| Oidc
+  HostNginx -->|"OIDC: forwarded HTTP :9091"| OIDC
   HostNginx -->|"Forwarded HTTP :9081 / :9070 / :3132"| BrowserMocks
 
   Chromium -->|"HTTPS service hostnames"| Proxy
   TestRunner -->|"HTTPS mock admin URLs"| Proxy
   Proxy -->|"HTTP :9090"| Frontend
-  Proxy -->|"HTTP :80"| Oidc
+  Proxy -->|"HTTP :8080"| OIDC
   Proxy -->|"HTTP :9095"| Datastore
   Proxy -->|"HTTP"| BrowserMocks
   Proxy -->|"HTTP :80"| ServiceMocks
 
   Frontend -->|"HTTPS service URLs via host-gateway"| Proxy
+  Frontend -->|"Google 2FA check HTTPS :443 via /etc/hosts"| OIDC
   Frontend -->|"Direct HTTP :4566"| LocalStack
   Datastore -->|"Direct PostgreSQL connection"| Postgres
 
   classDef proxy fill:#0d47a1,stroke:#90caf9,color:#fff;
   classDef mocked fill:#FDDA0D,color:#000;
   class HostNginx,Proxy proxy;
-  class Oidc,BrowserMocks,ServiceMocks,LocalStack mocked;
+  class OIDC,BrowserMocks,ServiceMocks,LocalStack mocked;
 ```
 
 ## Prerequisites

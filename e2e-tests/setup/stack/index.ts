@@ -34,6 +34,7 @@ type StartupContext = {
     network?: StartedNetwork;
     db?: StartedTestContainer;
     aws?: StartedTestContainer;
+    oidc?: StartedTestContainer;
 };
 
 function requireStarted<Resource>(resource: Resource | undefined, name: string): Resource {
@@ -133,10 +134,19 @@ export async function startLocalStack(
                 ]),
             ]),
             parallel("Applications and mocks", [
-                step("start:workflow", (context) => startContainer("workflow",
-                    workflowContainer({ ...containerOptions(context), mode }))),
+                // Workflow resolves the mocked 2FA check API to the OIDC container's IP address.
+                sequence("Workflow", [
+                    step("start:oidc", async (context) => {
+                        context.oidc = await startContainer("oidc", oidcProviderContainer(containerOptions(context)));
+                    }),
+                    step("start:workflow", (context) => startContainer("workflow", workflowContainer({
+                        ...containerOptions(context),
+                        mode,
+                        oidcIpAddress: requireStarted(context.oidc, "OIDC provider")
+                            .getIpAddress(containerOptions(context).network.getName()),
+                    }))),
+                ]),
                 step("start:datastore", (context) => startContainer("datastore", datastoreContainer(containerOptions(context)))),
-                step("start:oidc", (context) => startContainer("oidc", oidcProviderContainer(containerOptions(context)))),
                 ...Object.values(MOCK_WIREMOCK_CONFIGS).map((config) =>
                     step(`start:${config.name}`, (context) => startContainer(config.name,
                         mockWiremockContainer({ ...containerOptions(context), config }))),

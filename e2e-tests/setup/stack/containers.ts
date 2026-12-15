@@ -33,12 +33,16 @@ const FRONTEND_NAME = "workflow-frontend";
 const FRONTEND_HOSTNAME = "workflow";
 const OIDC_HOSTNAME = "workflow-oidc";
 // OidcProviderContainer always serves on this container port.
-const OIDC_CONTAINER_PORT = 80;
+const OIDC_CONTAINER_PORT = 8080;
 export const OIDC_CLIENT_ID = "workflow-e2e-client";
 export const OIDC_CLIENT_SECRET = "workflow-e2e-secret";
 export const OIDC_DISCOVERY_DOCUMENT_URL =
     `https://${OIDC_HOSTNAME}.${BASE_DOMAIN}/.well-known/openid-configuration`;
 const OIDC_USERS_FIXTURE = "fixtures/oidc/users.json";
+// Users with `multifactor: true` in the OIDC users fixture are members of this group.
+export const TWO_FACTOR_AUTH_GROUP_ID = "2fa_enforce@guardian.co.uk";
+const MKCERT_ROOT_DIR = path.join(os.homedir(), ".local/share/mkcert");
+const CA_ROOT_CERT_FILE = path.join(MKCERT_ROOT_DIR, "rootCA.pem");
 const FRONTEND_OAUTH_CALLBACK_URL = `https://${FRONTEND_HOSTNAME}.${BASE_DOMAIN}/oauthCallback`;
 const DATASTORE_NAME = "workflow-datastore";
 const DATASTORE_PORT = 9095;
@@ -200,7 +204,7 @@ export function chekovContainer(
         name: "chekov",
         network,
         baseDomain: BASE_DOMAIN,
-        mkcertRootCertDir: path.join(os.homedir(), ".local/share/mkcert"),
+        mkcertRootCertDir: MKCERT_ROOT_DIR,
         logsDir,
         hostnames: [CHEKOV_HOSTNAME],
     });
@@ -218,7 +222,7 @@ export function datastoreContainer({
         healthCheckPath: "/management/healthcheck",
         projectHostPath: getBackendDir(e2eRoot),
         projectContainerPath: "/workflow-backend",
-        caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
+        caRootCertFile: CA_ROOT_CERT_FILE,
     })
         .withCommand([
             "mise", "exec", "--", "sbt",
@@ -241,6 +245,9 @@ export function oidcProviderContainer({
         allowedRedirectUris: [FRONTEND_OAUTH_CALLBACK_URL],
         clientId: OIDC_CLIENT_ID,
         clientSecret: OIDC_CLIENT_SECRET,
+        twoFactorAuthGroupId: TWO_FACTOR_AUTH_GROUP_ID,
+        caRootCertFile: CA_ROOT_CERT_FILE,
+        caRootKeyFile: path.join(MKCERT_ROOT_DIR, "rootCA-key.pem"),
     })
         // Overrides the random host binding OidcProviderContainer gives its port.
         .withExposedPorts({ container: OIDC_CONTAINER_PORT, host: HOST_OIDC_PORT });
@@ -250,7 +257,8 @@ export function workflowContainer({
     e2eRoot,
     network,
     mode,
-}: ContainerOptions & { e2eRoot: string; mode: "dev" | "prod" }): GenericContainer {
+    oidcIpAddress,
+}: ContainerOptions & { e2eRoot: string; mode: "dev" | "prod"; oidcIpAddress: string }): GenericContainer {
     return new ApplicationContainer({
         name: FRONTEND_NAME,
         network,
@@ -262,8 +270,9 @@ export function workflowContainer({
         healthCheckPath: "/management/healthcheck",
         projectHostPath: path.resolve(e2eRoot, ".."),
         projectContainerPath: "/workflow-frontend",
-        caRootCertFile: path.join(os.homedir(), ".local/share/mkcert/rootCA.pem"),
+        caRootCertFile: CA_ROOT_CERT_FILE,
         baseDomain: BASE_DOMAIN,
+        mockedTwoFactorCheckApi: oidcIpAddress,
     })
         .withCommand(["mise", "exec", "--", "bash", "e2e-tests/container-images/start-workflow-frontend", mode])
         .withEnvironment({
