@@ -23,6 +23,7 @@ async function main(): Promise<void> {
     try {
         stack = await startLocalStack(e2eRoot, {
             exposeHostAuth: true,
+            mode: process.env.APP_MODE === "prod" ? "prod" : "dev",
             signal: shutdown.signal,
             diagnostics,
         });

@@ -25,6 +25,7 @@ export default defineConfig({
     timeout: 60 * 1000,
     expect: { timeout: 10 * 1000 },
     use: {
+        launchOptions: { slowMo: Number(process.env.SLOWMO ?? 0) },
         trace: "on-first-retry",
         video: "on-first-retry",
         screenshot: "only-on-failure",
@@ -45,8 +46,8 @@ export default defineConfig({
     /* Configure projects for major browsers */
     projects: [
         {
-        name: 'chromium',
-        use: { ...devices['Desktop Chrome'] },
+            name: 'chromium',
+            use: { ...devices['Desktop Chrome'] },
         },
     ],
 });

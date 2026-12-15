@@ -46,7 +46,7 @@ type TestFixtures = {
 
 export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerFixtures>({
     stack: [
-        async ({}, use) => {
+        async ({ }, use) => {
             const stack = readSharedStackInfo(path.join(__dirname, ".."));
             if (!stack) {
                 throw new Error("Stack connection details are missing; global setup must complete before tests run");
@@ -55,7 +55,7 @@ export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerF
         },
         { scope: "worker" },
     ],
-    world: async ({}, use) => {
+    world: async ({ }, use) => {
         await use({});
     },
     presence: async ({ page }, use) => {
@@ -93,4 +93,11 @@ export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerF
 });
 
 export { expect };
-export const { Given, When, Then, Before } = createBdd(test);
+export const { Given, When, Then, Before, AfterStep } = createBdd(test);
+
+const stepDelayMs = Number(process.env.STEP_DELAY ?? 0);
+if (stepDelayMs > 0) {
+    AfterStep(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, stepDelayMs));
+    });
+}
