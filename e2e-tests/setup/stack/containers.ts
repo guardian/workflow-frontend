@@ -39,8 +39,8 @@ export const OIDC_CLIENT_SECRET = "workflow-e2e-secret";
 export const OIDC_DISCOVERY_DOCUMENT_URL =
     `https://${OIDC_HOSTNAME}.${BASE_DOMAIN}/.well-known/openid-configuration`;
 const OIDC_USERS_FIXTURE = "fixtures/oidc/users.json";
-// Users with `multifactor: true` in the OIDC users fixture are members of this group.
-export const TWO_FACTOR_AUTH_GROUP_ID = "2fa_enforce@guardian.co.uk";
+// Users with `multifactor: true` in the OIDC users fixture are members of this group in the mocked 2FA check API.
+export const MOCK_TWO_FACTOR_AUTH_GROUP_ID = "mock-2fa-group@example.invalid";
 const MKCERT_ROOT_DIR = path.join(os.homedir(), ".local/share/mkcert");
 const CA_ROOT_CERT_FILE = path.join(MKCERT_ROOT_DIR, "rootCA.pem");
 const FRONTEND_OAUTH_CALLBACK_URL = `https://${FRONTEND_HOSTNAME}.${BASE_DOMAIN}/oauthCallback`;
@@ -245,7 +245,7 @@ export function oidcProviderContainer({
         allowedRedirectUris: [FRONTEND_OAUTH_CALLBACK_URL],
         clientId: OIDC_CLIENT_ID,
         clientSecret: OIDC_CLIENT_SECRET,
-        twoFactorAuthGroupId: TWO_FACTOR_AUTH_GROUP_ID,
+        twoFactorAuthGroupId: MOCK_TWO_FACTOR_AUTH_GROUP_ID,
         caRootCertFile: CA_ROOT_CERT_FILE,
         caRootKeyFile: path.join(MKCERT_ROOT_DIR, "rootCA-key.pem"),
     })

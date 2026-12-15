@@ -51,12 +51,14 @@ Sign-in uses a real OAuth flow against an OIDC provider container
 [fixtures/oidc/users.json](fixtures/oidc/users.json) with any password. The
 pan-domain settings seeded into S3 point at it.
 
-Panda's 2FA check runs against a mocked Google Directory API: the same container mocks the Google token and
-Directory `hasMember` endpoints over HTTPS, using a certificate issued from the
-local mkcert CA. The frontend container resolves `oauth2.googleapis.com` and
-`admin.googleapis.com` to it, and users with `"multifactor": true` in the users
-file are in the 2FA group. Panda signs its token request with the throwaway key in
-[fixtures/pan-domain-settings/google-service-account.p12](fixtures/pan-domain-settings/google-service-account.p12).
+Panda's 2FA check never reaches Google. The same container serves a mock of the
+Google token and Directory `hasMember` endpoints over HTTPS, using a certificate
+issued from the local mkcert CA. The frontend container resolves
+`oauth2.googleapis.com` and `admin.googleapis.com` to it, and users with
+`"multifactor": true` in the users file are in the mock 2FA group. The pan-domain
+settings point panda at a throwaway signing key,
+[fixtures/pan-domain-settings/mock-2fa-check-signing-key.p12](fixtures/pan-domain-settings/mock-2fa-check-signing-key.p12),
+which the mock never verifies; no real Google credentials are involved.
 
 The diagram shows request paths; service ports inside the Docker stack are
 container ports unless an edge explicitly says "forwarded".
@@ -74,7 +76,7 @@ flowchart LR
 
     subgraph stack["Docker stack"]
       Proxy["chekov<br/>HTTP :80 / HTTPS :443<br/>TLS termination and service discovery"]
-      OIDC["workflow-oidc<br/>OIDC provider :8080<br/>Google 2FA check mock :443"]
+      OIDC["workflow-oidc<br/>OIDC provider :8080<br/>Mock Google 2FA check API :443"]
       Frontend["workflow-frontend<br/>hostname: workflow<br/>HTTP :9090"]
       Datastore["workflow-datastore<br/>HTTP :9095"]
       BrowserMocks["WireMock<br/>Composer :9081<br/>Presence :9070<br/>Telemetry :3132"]
@@ -98,7 +100,7 @@ flowchart LR
   Proxy -->|"HTTP :80"| ServiceMocks
 
   Frontend -->|"HTTPS service URLs via host-gateway"| Proxy
-  Frontend -->|"Google 2FA check HTTPS :443 via /etc/hosts"| OIDC
+  Frontend -->|"Mock Google 2FA check HTTPS :443 via /etc/hosts"| OIDC
   Frontend -->|"Direct HTTP :4566"| LocalStack
   Datastore -->|"Direct PostgreSQL connection"| Postgres
 

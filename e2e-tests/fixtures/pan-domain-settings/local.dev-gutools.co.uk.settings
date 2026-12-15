@@ -3,9 +3,6 @@ cookieName=gutoolsAuth-assym
 legacyCookieName=gutoolsAuth
 assymCookieName=gutoolsAuth-assym
 
-googleAuthClientId=test-googleAuthClientId
-googleAuthSecret=test-googleAuthSecret
-
 organizationDomain=guardian.co.uk
 
 
