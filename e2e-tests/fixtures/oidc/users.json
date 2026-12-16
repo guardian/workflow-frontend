@@ -1,4 +1,5 @@
 [
     { "email": "workflow.e2e.test@guardian.co.uk", "firstName": "Playwright", "lastName": "Tester", "multifactor": true },
-    { "email": "no.workflow@guardian.co.uk", "firstName": "Playwright", "lastName": "Tester" }
+    { "email": "no.workflow@guardian.co.uk", "firstName": "Playwright", "lastName": "Tester", "multifactor": true },
+    { "email": "no.2fa@guardian.co.uk", "firstName": "Playwright", "lastName": "Tester" }
 ]

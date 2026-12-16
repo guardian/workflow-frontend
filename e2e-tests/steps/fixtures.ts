@@ -22,6 +22,8 @@ export type World = {
     newPieceTitle?: string;
     /** Set to true by dialog-intercept steps to verify a browser dialog was shown. */
     dialogSeen?: boolean;
+    /** Role to sign in as, chosen by an earlier step. */
+    role?: Role;
 };
 
 type WorkerFixtures = {
