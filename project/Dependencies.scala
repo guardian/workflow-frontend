@@ -53,7 +53,7 @@ object Dependencies {
     "org.bouncycastle" % "bcprov-jdk18on" % "1.86"
   )
 
-  val permissionsClientVersion = "7.0.0"
+  val permissionsClientVersion = "8.0.0"
 
   val permissionsDependencies = Seq(
     "com.gu" %% "editorial-permissions-client" % permissionsClientVersion
