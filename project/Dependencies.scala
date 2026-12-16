@@ -21,7 +21,7 @@ object Dependencies {
 
   val authDependencies = Seq(
     "com.gu" %% "pan-domain-auth-play_3-0" % pandaVersion,
-    "com.gu" %% "hmac-headers" % "2.0.0",
+    "com.gu" %% "hmac-headers" % "2.0.1",
     "com.gu" %% "panda-hmac-play_3-0" % pandaVersion,
     // Panda brings 2.6.0, whose Google API transport ignores the JVM trust store the e2e 2FA mock relies on.
     // Remove once panda's google-api-services-admin-directory depends on 2.9.0 or later.
