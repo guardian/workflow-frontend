@@ -14,6 +14,8 @@ class LoggingFilter(override val mat: Materializer) extends Filter with Logging 
     "x-amzn-waf-admin-protection-rule-set",
     "x-amzn-waf-amazon-ip-reputation-list",
     "x-amzn-waf-anonymous-ip-list",
+    "x-amzn-waf-anonymous-ip-list-anonymous-ip-list",
+    "x-amzn-waf-anonymous-ip-list-hosting-provider-ip-list",
     "x-amzn-waf-common-rule-set",
     "x-amzn-waf-known-bad-inputs-rule-set",
     "x-amzn-waf-linux-rule-set",
