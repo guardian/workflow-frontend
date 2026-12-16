@@ -3,11 +3,11 @@ import { test as chromaticTest } from '@chromatic-com/playwright';
 import { test as base, createBdd } from "playwright-bdd";
 import { mergeTests } from '@playwright/test';
 import { expect } from "@chromatic-com/playwright";
-import { createPanDomainCookie, type Role } from "../setup/panDomainCookie";
-import { readSharedStackInfo, type SharedStackInfo } from "../setup/sharedStack";
-import { installPresenceMock, type PresenceMock, type PresencePerson, type PresenceLocation } from "./shared/presenceMock";
-import { mockTelemetry, type TelemetryMock } from "./shared/telemetryMock";
-import { mockComposer, type ComposerMock } from "./shared/composerApiMock";
+import { createPanDomainCookie, type Role } from "../setup/pan-domain-cookie";
+import { readSharedStackInfo, type SharedStackInfo } from "../setup/shared-stack";
+import { installPresenceMock, type PresenceMock, type PresencePerson, type PresenceLocation } from "./shared/presence-mock";
+import { mockTelemetry, type TelemetryMock } from "./shared/telemetry-mock";
+import { mockComposer, type ComposerMock } from "./shared/composer-api-mock";
 import { SCENARIO_HEADER } from "./shared/scenario";
 import { randomUUID } from "crypto";
 
@@ -46,7 +46,7 @@ type TestFixtures = {
 
 export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerFixtures>({
     stack: [
-        async ({}, use) => {
+        async ({ }, use) => {
             const stack = readSharedStackInfo(path.join(__dirname, ".."));
             if (!stack) {
                 throw new Error("Stack connection details are missing; global setup must complete before tests run");
@@ -55,7 +55,7 @@ export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerF
         },
         { scope: "worker" },
     ],
-    world: async ({}, use) => {
+    world: async ({ }, use) => {
         await use({});
     },
     presence: async ({ page }, use) => {
@@ -93,4 +93,11 @@ export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerF
 });
 
 export { expect };
-export const { Given, When, Then, Before } = createBdd(test);
+export const { Given, When, Then, Before, AfterStep } = createBdd(test);
+
+const stepDelayMs = Number(process.env.STEP_DELAY ?? 0);
+if (stepDelayMs > 0) {
+    AfterStep(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, stepDelayMs));
+    });
+}

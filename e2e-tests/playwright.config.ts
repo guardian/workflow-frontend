@@ -4,11 +4,13 @@ import { cucumberReporter, defineBddConfig } from "playwright-bdd";
 const testDir = defineBddConfig({
     features: "features/**/*.feature",
     steps: "steps/**/*.ts",
+    outputDir: "target/.features-gen",
 });
 
 export default defineConfig({
     testDir,
-    globalSetup: "./global-setup.ts",
+    globalSetup: "./setup/global-setup.ts",
+    globalTeardown: "./setup/global-teardown.ts",
     outputDir: 'target/test-results',
     fullyParallel: true,
     // All workers share a single local stack (one Workflow-frontend instance). Its
@@ -23,11 +25,12 @@ export default defineConfig({
     timeout: 60 * 1000,
     expect: { timeout: 10 * 1000 },
     use: {
+        launchOptions: { slowMo: Number(process.env.SLOWMO ?? 0) },
         trace: "on-first-retry",
         video: "on-first-retry",
         screenshot: "only-on-failure",
         // Composer, presence are mocked by WireMock containers (see
-        // stackContainers.ts). Route the browser's cross-origin https calls to
+        // setup/stack/containers.ts). Route the browser's cross-origin https calls to
         // them and accept their self-signed certificates.
         ignoreHTTPSErrors: true,
     },
@@ -43,8 +46,8 @@ export default defineConfig({
     /* Configure projects for major browsers */
     projects: [
         {
-        name: 'chromium',
-        use: { ...devices['Desktop Chrome'] },
+            name: 'chromium',
+            use: { ...devices['Desktop Chrome'] },
         },
     ],
 });

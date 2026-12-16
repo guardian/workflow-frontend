@@ -9,6 +9,16 @@ import play.api.{Configuration, Logging}
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 
+import software.amazon.awssdk.auth.credentials.{
+  AwsCredentialsProvider,
+  DefaultCredentialsProvider,
+  ProfileCredentialsProvider
+}
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient
+import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueRequest
+import software.amazon.awssdk.regions.Region
+
+
 class Config(playConfig: Configuration) extends AwsInstanceTags with Logging {
   lazy val stage: Stage = readTag("Stage") match {
     case Some(value) => Stage(value)
@@ -72,7 +82,7 @@ class Config(playConfig: Configuration) extends AwsInstanceTags with Logging {
   lazy val presenceClientLib: String = s"https://presence.$domain/client/1/lib.js"
 
   lazy val preferencesHost: String = s"preferences.$domain"
-  // In dev the preferences API is a local HTTP WireMock mock (see e2e-tests/setup/stackContainers.ts);
+  // In dev the preferences API is a local HTTP WireMock mock (see e2e-tests/setup/stack/containers.ts);
   // everywhere else it is the real editorial-preferences service over HTTPS.
   lazy val preferencesUrl: String = {
     val scheme = if (localE2eTest) "http" else "https"
@@ -82,7 +92,7 @@ class Config(playConfig: Configuration) extends AwsInstanceTags with Logging {
   lazy val pinboardLoaderUrl: String = s"https://pinboard.$domain/pinboard.loader.js"
 
   lazy val tagManagerHost: String = s"tagmanager.$domain"
-  // In dev the tag-manager API is a local HTTP WireMock mock (see e2e-tests/setup/stackContainers.ts);
+  // In dev the tag-manager API is a local HTTP WireMock mock (see e2e-tests/setup/stack/containers.ts);
   // everywhere else it is the real tag-manager service over HTTPS.
   lazy val tagManagerUrl: String = {
     val scheme = if (localE2eTest) "http" else "https"
@@ -123,4 +133,41 @@ class Config(playConfig: Configuration) extends AwsInstanceTags with Logging {
   lazy val loggingRole: Option[String] = playConfig.getOptional[String]("aws.kinesis.logging.stsRoleToAssume")
 
   lazy val apiRoot: String = playConfig.get[String]("api.url")
+
+  lazy val awsCredentialsProvider: AwsCredentialsProvider = stage match {
+    case Dev =>
+      ProfileCredentialsProvider.builder().profileName("workflow").build()
+    case _ => DefaultCredentialsProvider.builder().build()
+  }
+
+  lazy val awsRegion: String = playConfig.get[String]("aws.region")
+  private val secretsManagerClient = SecretsManagerClient
+    .builder()
+    .credentialsProvider(awsCredentialsProvider)
+    .region(Region.of(awsRegion))
+    .build()
+
+  private val hmacSecretStages = List("AWSCURRENT", "AWSPREVIOUS")
+
+  lazy val hmacSecrets: List[String] = hmacSecretStages.flatMap { secretStage =>
+    val secretStagePath = stage match {
+      case Prod => "PROD"
+      case _    => "CODE"
+    }
+    val secretId = s"/$secretStagePath/workflow/datastore/hmacSecret"
+    val getSecretValueRequest = GetSecretValueRequest
+      .builder()
+      .secretId(secretId)
+      .versionStage(secretStage)
+      .build()
+
+    (Try {
+      secretsManagerClient
+        .getSecretValue(getSecretValueRequest)
+        .secretString()
+    }).toEither.left.map(error => logger.error(
+      s"Could not fetch secret for $secretId, stage $secretStage",
+      error
+    )).toOption
+  }
 }

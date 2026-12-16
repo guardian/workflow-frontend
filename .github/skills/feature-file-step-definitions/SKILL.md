@@ -14,19 +14,17 @@ Turn `e2e-tests/features/**/*.feature` scenarios into runnable tests using [`pla
 - "Add the missing steps so the BDD suite passes."
 
 ## How the suite runs
-The [test-e2e runner](../../../e2e-tests/scripts/test-e2e) does two things:
-1. `npm exec bddgen` — playwright-bdd reads the `.feature` files and generated step definitions and emits Playwright test files.
-2. `npm exec playwright test` — runs the generated tests.
+From the repository root, `mise run test` calls the standalone e2e package's `yarn test`. It runs `bddgen` to generate specs in `e2e-tests/target/.features-gen/`, ensures the Datastore checkout is available, and runs `playwright test`.
 
 So every Gherkin step needs a matching step definition, and a Playwright config must declare the feature and step locations via `defineBddConfig`.
 
 ## Procedure
 
-1. **Reuse the existing BDD config.** [playwright.config.ts](../../../playwright.config.ts) already calls `defineBddConfig({ features: 'e2e-tests/features/**/*.feature', steps: 'e2e-tests/steps/**/*.ts' })` and wires [e2e-tests/globalSetup.ts](../../../e2e-tests/globalSetup.ts), which starts (or reuses) the local stack. Add new step files under `e2e-tests/steps/` — do not create a second config.
+1. **Reuse the existing BDD config.** [playwright.config.ts](../../../e2e-tests/playwright.config.ts) discovers `features/**/*.feature` and `steps/**/*.ts` relative to `e2e-tests/`. It wires [global setup](../../../e2e-tests/setup/global-setup.ts), which starts or reuses the local stack. Add new step files under `e2e-tests/steps/`; do not create a second config.
 
 2. **Read the feature file** and list every unique `Given`/`When`/`Then`/`And` step. Steps shared across scenarios must resolve to one shared definition — keep wording identical in the feature file so a single step matches.
 
-3. **Reuse the existing fixtures.** [e2e-tests/steps/fixtures.ts](../../../e2e-tests/steps/fixtures.ts) already extends the playwright-bdd `test` with a `stack` fixture (base URL from global setup) and a `signIn(role)` fixture (pan-domain cookie via [panDomainCookie.ts](../../../e2e-tests/setup/panDomainCookie.ts)), and exports `Given`/`When`/`Then`/`expect`. Import these in new step files instead of re-implementing setup. The shared Background steps live in [e2e-tests/steps/background.steps.ts](../../../e2e-tests/steps/background.steps.ts).
+3. **Reuse the existing fixtures.** [e2e-tests/steps/fixtures.ts](../../../e2e-tests/steps/fixtures.ts) already extends the playwright-bdd `test` with a `stack` fixture (base URL from global setup) and a `signIn(role)` fixture (pan-domain cookie via [pan-domain-cookie.ts](../../../e2e-tests/setup/pan-domain-cookie.ts)), and exports `Given`/`When`/`Then`/`expect`. Import these in new step files instead of re-implementing setup. The shared Background steps live in [e2e-tests/steps/background.steps.ts](../../../e2e-tests/steps/background.steps.ts).
 
 4. **Implement steps with the shared `Given`/`When`/`Then`.** Group by feature area under `e2e-tests/steps/`:
    ```ts
@@ -47,8 +45,8 @@ So every Gherkin step needs a matching step definition, and a Playwright config 
 
 6. **Generate and run.**
    ```bash
-   ./e2e-tests/scripts/test-e2e                      # full run
-   ./e2e-tests/scripts/test-e2e e2e-tests/features/foo.feature   # single feature
+  mise run test                                       # full run
+  mise run test -- features/dashboard-create.feature  # single feature
    ```
    `bddgen` fails loudly on any step with no matching definition — use that to find gaps.
 
@@ -63,7 +61,7 @@ Apply these when translating a Gherkin step into Playwright code:
 - **Use soft assertions for grouped, non-blocking checks.** When a `Then` verifies several independent facts, `await expect.soft(...)` collects all failures in one run instead of stopping at the first.
 - **Map assertions to real DOM hooks.** Trace every selector to the scenario's `# Evidence:` files (ids like `#testing-create-new`, `#testing-dashboard-create-dropdown-*`, state classes like `content-type-list--hidden`, or accessible labels that actually exist).
 
-When a test fails, prefer the Playwright [trace viewer](https://playwright.dev/docs/trace-viewer) (`--trace on`, then `npm exec playwright show-report`) over screenshots to inspect the timeline, DOM snapshots, and network requests.
+When a test fails, prefer the Playwright [trace viewer](https://playwright.dev/docs/trace-viewer) (`mise run test -- --trace on`, then `mise run test:report`) over screenshots to inspect the timeline, DOM snapshots, and network requests.
 
 ## Quality Checklist
 - Every step in the feature file resolves to exactly one definition; no "undefined step" errors from `bddgen`.
@@ -73,4 +71,4 @@ When a test fails, prefer the Playwright [trace viewer](https://playwright.dev/d
 - External services are stubbed via fixtures/`page.route`, not called live.
 - Selectors/assertions trace back to the scenario's `# Evidence:` files (ids, classes, labels that actually exist).
 - Repeated steps are parameterised, not copy-pasted.
-- `./e2e-tests/scripts/test-e2e <feature>` runs green for the target feature.
+- `mise run test -- features/<feature>.feature` runs green for the target feature.

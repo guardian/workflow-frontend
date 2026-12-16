@@ -1,17 +1,22 @@
-import { startLocalStack } from "./setup/stackContainers";
-import { createStackDiagnostics } from "./setup/stackDiagnostics";
-import { checkSharedStack, readSharedStackInfo } from "./setup/sharedStack";
+import { createStackDiagnostics } from "@guardian/end-to-end-testing";
+import path from "node:path";
+import { E2E_LOG_ROOT } from "./constants";
+import { checkSharedStack, readSharedStackInfo } from "./shared-stack";
+import { startLocalStack } from "./stack";
+import { trackSetup } from "./state";
 
 export async function prepareTestStack(
     e2eRoot: string,
     startStack = startLocalStack,
+    logRoot = E2E_LOG_ROOT,
+    signal?: AbortSignal,
 ): Promise<(() => Promise<void>) | undefined> {
-    const diagnostics = createStackDiagnostics(e2eRoot);
+    const diagnostics = createStackDiagnostics(logRoot);
 
     try {
         const shared = readSharedStackInfo(e2eRoot);
         if (shared) {
-            const status = await diagnostics.step("check:shared-stack", () =>
+            const status = await diagnostics.recordStep("check:shared-stack", () =>
                 checkSharedStack(shared.baseUrl),
             );
             if (status === "healthy") {
@@ -30,7 +35,8 @@ export async function prepareTestStack(
             );
         }
 
-        const stack = await startStack(e2eRoot, { diagnostics });
+        signal?.throwIfAborted();
+        const stack = await startStack(e2eRoot, { diagnostics, signal });
         return () => stack.stop();
     } catch (error) {
         diagnostics.error("setup:stack", error);
@@ -38,6 +44,16 @@ export async function prepareTestStack(
     }
 }
 
-export default async function globalSetup() {
-    return prepareTestStack(__dirname);
+export default async function globalSetup(): Promise<void> {
+    const shutdown = new AbortController();
+    const interrupt = (signal: NodeJS.Signals) => shutdown.abort(new Error(`Local stack interrupted by ${signal}`));
+    process.on("SIGINT", interrupt);
+    process.on("SIGTERM", interrupt);
+
+    try {
+        await trackSetup(prepareTestStack(path.resolve(__dirname, ".."), startLocalStack, E2E_LOG_ROOT, shutdown.signal));
+    } finally {
+        process.off("SIGINT", interrupt);
+        process.off("SIGTERM", interrupt);
+    }
 }
