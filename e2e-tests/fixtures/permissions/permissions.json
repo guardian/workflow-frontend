@@ -34,7 +34,12 @@
                 "userId": "no.workflow@guardian.co.uk",
                 "active": false,
                 "isCasualNotOnShift": false
-            }            
+            },
+            {
+                "userId": "no.2fa@guardian.co.uk",
+                "active": true,
+                "isCasualNotOnShift": false
+            }
         ]
     }
 ]

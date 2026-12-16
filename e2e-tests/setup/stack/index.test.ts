@@ -17,7 +17,6 @@ test("interrupted startup waits for containers and preserves the interruption wh
     const otherStackInfo = {
         runId: "other-run",
         baseUrl: "http://localhost:9090",
-        panDomainPrivateKey: "test-key",
         mockApiUrl: "http://localhost:9080",
         mockComposerApiUrl: "http://localhost:9081",
         mockTelemetryApiUrl: "http://localhost:3132",

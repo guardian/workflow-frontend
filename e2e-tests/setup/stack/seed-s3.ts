@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import type { PanDomainKeys } from "../pan-domain-keys";
 import { StartedTestContainer } from "testcontainers";
+import { OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_DISCOVERY_DOCUMENT_URL, MOCK_TWO_FACTOR_AUTH_GROUP_ID } from "./containers";
 
 // S3 objects the app reads on startup: the permissions cache and the pan-domain
 // auth settings. Bucket/key names must match what the frontend requests. Buckets
@@ -20,6 +21,9 @@ const PAN_DOMAIN_SETTINGS_FIXTURE =
     "pan-domain-settings/local.dev-gutools.co.uk.settings";
 const PAN_DOMAIN_SETTINGS_PUBLIC_FIXTURE =
     "pan-domain-settings/local.dev-gutools.co.uk.settings.public";
+// Throwaway key panda signs its token request with; the mocked 2FA check API never verifies it.
+const MOCK_2FA_CHECK_SIGNING_KEY_OBJECT_KEY = "local.dev-gutools.co.uk.mock-2fa-check-signing-key.p12";
+const MOCK_2FA_CHECK_SIGNING_KEY_FIXTURE = "pan-domain-settings/mock-2fa-check-signing-key.p12";
 
 const S3_SEED_FIXTURES_DIR = "fixtures";
 
@@ -41,9 +45,16 @@ export async function seedS3(
     const fixturePath = (file: string) =>
         path.join(projectRoot, S3_SEED_FIXTURES_DIR, file);
 
-    // The pan-domain library expects the signing keys inside the settings files.
+    // The pan-domain library expects the signing keys and OAuth client inside the settings files.
     const settings =
         fs.readFileSync(fixturePath(PAN_DOMAIN_SETTINGS_FIXTURE), "utf8") +
+        `clientId=${OIDC_CLIENT_ID}\n` +
+        `clientSecret=${OIDC_CLIENT_SECRET}\n` +
+        `discoveryDocumentUrl=${OIDC_DISCOVERY_DOCUMENT_URL}\n` +
+        `googleServiceAccountId=mock-2fa-check@example.invalid\n` +
+        `googleServiceAccountCert=${MOCK_2FA_CHECK_SIGNING_KEY_OBJECT_KEY}\n` +
+        `google2faUser=mock-2fa-admin@example.invalid\n` +
+        `multifactorGroupId=${MOCK_TWO_FACTOR_AUTH_GROUP_ID}\n` +
         `publicKey=${panDomainKeys.publicKeyBase64}\n` +
         `privateKey=${panDomainKeys.privateKeyBase64}\n`;
     const settingsPublic =
@@ -52,6 +63,7 @@ export async function seedS3(
 
     await s3Container.copyFilesToContainer([
         { source: fixturePath(PERMISSIONS_FIXTURE), target: "/tmp/permissions.json" },
+        { source: fixturePath(MOCK_2FA_CHECK_SIGNING_KEY_FIXTURE), target: "/tmp/mock-2fa-check-signing-key.p12" },
     ]);
     await s3Container.copyContentToContainer([
         { content: settings, target: "/tmp/pan-domain.settings" },
@@ -64,6 +76,7 @@ export async function seedS3(
         `awslocal s3 cp /tmp/permissions.json s3://${PERMISSIONS_BUCKET}/${PERMISSIONS_OBJECT_KEY}`,
         `awslocal s3 cp /tmp/pan-domain.settings s3://${PAN_DOMAIN_BUCKET}/${PAN_DOMAIN_SETTINGS_OBJECT_KEY}`,
         `awslocal s3 cp /tmp/pan-domain.settings.public s3://${PAN_DOMAIN_BUCKET}/${PAN_DOMAIN_SETTINGS_PUBLIC_OBJECT_KEY}`,
+        `awslocal s3 cp /tmp/mock-2fa-check-signing-key.p12 s3://${PAN_DOMAIN_BUCKET}/${MOCK_2FA_CHECK_SIGNING_KEY_OBJECT_KEY}`,
     ].join(" && ");
 
     const result = await s3Container.exec(["sh", "-c", seedScript]);
