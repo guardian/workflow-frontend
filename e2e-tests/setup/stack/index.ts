@@ -6,6 +6,8 @@ import {
     createTrackedContainerStarter,
     parallel,
     sequence,
+    waitForHttpReady,
+    withContainerExitWatch,
     type StackDiagnostics,
 } from "@guardian/end-to-end-testing";
 import { Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
@@ -25,6 +27,9 @@ import {
     chekovContainer,
     oidcProviderContainer,
     workflowContainer,
+    APPLICATION_HEALTH_PATH,
+    CONTAINER_FRONTEND_PORT,
+    DATASTORE_PORT,
     CAPI_HOSTNAME,
     COMPOSER_HOSTNAME,
     TELEMETRY_HOSTNAME,
@@ -34,6 +39,8 @@ type StartupContext = {
     network?: StartedNetwork;
     db?: StartedTestContainer;
     aws?: StartedTestContainer;
+    workflow?: StartedTestContainer;
+    datastore?: StartedTestContainer;
 };
 
 function requireStarted<Resource>(resource: Resource | undefined, name: string): Resource {
@@ -70,6 +77,16 @@ export async function startLocalStack(
     const abortStartup = () => startup.abort(signal?.reason);
     const { step, run } = createStartupTaskRunner<StartupContext>(diagnostics, startup);
     let cleanup: Promise<void> | undefined;
+
+    function waitForApplicationReady(container: StartedTestContainer, port: number, name: string) {
+        const url = `http://${container.getHost()}:${container.getMappedPort(port)}${APPLICATION_HEALTH_PATH}`;
+        return withContainerExitWatch(container, { name, signal: startup.signal }, (readinessSignal) =>
+            waitForHttpReady(url, {
+                signal: readinessSignal,
+                timeoutMs: 10 * 60 * 1_000,
+                acceptStatus: (status) => status === 200,
+            }));
+    }
 
     function stop(): Promise<void> {
         return cleanup ??= cleanupStack();
@@ -133,10 +150,21 @@ export async function startLocalStack(
                 ]),
             ]),
             parallel("Applications and mocks", [
-                step("start:workflow", (context) => startContainer("workflow",
-                    workflowContainer({ ...containerOptions(context), mode }))),
+                sequence("workflow", [
+                    step("start:workflow", async (context) => {
+                        context.workflow = await startContainer("workflow", workflowContainer({ ...containerOptions(context), mode }));
+                    }),
+                    step("check:workflow", ({ workflow }) =>
+                        waitForApplicationReady(requireStarted(workflow, "workflow"), CONTAINER_FRONTEND_PORT, "workflow")),
+                ]),
                 step("start:oidc", (context) => startContainer("oidc", oidcProviderContainer(containerOptions(context)))),
-                step("start:datastore", (context) => startContainer("datastore", datastoreContainer(containerOptions(context)))),
+                sequence("datastore", [
+                    step("start:datastore", async (context) => {
+                        context.datastore = await startContainer("datastore", datastoreContainer(containerOptions(context)));
+                    }),
+                    step("check:datastore", ({ datastore }) =>
+                        waitForApplicationReady(requireStarted(datastore, "datastore"), DATASTORE_PORT, "datastore")),
+                ]),
                 ...Object.values(MOCK_WIREMOCK_CONFIGS).map((config) =>
                     step(`start:${config.name}`, (context) => startContainer(config.name,
                         mockWiremockContainer({ ...containerOptions(context), config }))),
