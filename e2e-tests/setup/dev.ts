@@ -35,13 +35,14 @@ async function main(): Promise<void> {
         diagnostics.error("local:stack", error);
         process.exitCode ||= 1;
     } finally {
-        process.stdin.pause();
-        for (const signal of signals) process.off(signal, onSignal);
         try {
+            process.stdin.pause();
             await stack?.stop();
         } catch (error) {
             diagnostics.error("cleanup:stack", error);
             process.exitCode ||= 1;
+        } finally {
+            for (const signal of signals) process.off(signal, onSignal);
         }
     }
 }
