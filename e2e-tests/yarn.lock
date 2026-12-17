@@ -675,10 +675,10 @@
     protobufjs "^7.5.5"
     yargs "^17.7.2"
 
-"@guardian/end-to-end-testing@0.0.0-canary-20261216092339":
-  version "0.0.0-canary-20261216092339"
-  resolved "https://registry.yarnpkg.com/@guardian/end-to-end-testing/-/end-to-end-testing-0.0.0-canary-20261216092339.tgz#773ed2226c950f520bd83c3a91a37b4ab5144dc8"
-  integrity sha512-226NmLR66rrUYU0/CzWaO2UoUIefM6mojXrzT0+WfPDdNBFTS5vel4e1J5S0RKLqgEWd3hvd0d7deal1rM4xkA==
+"@guardian/end-to-end-testing@0.0.0-canary-20261217155756":
+  version "0.0.0-canary-20261217155756"
+  resolved "https://registry.yarnpkg.com/@guardian/end-to-end-testing/-/end-to-end-testing-0.0.0-canary-20261217155756.tgz#4d626dae6137ea66c6c2b16c1acbf64a99e6382b"
+  integrity sha512-v1OEXiFNzm4o5Qkvu66PUZUbGd0keYn71Qzz0deQATYJAfURNxebCp2gPubH2chHpiiL1Vz0r2QiV9Q8WVNfOg==
   dependencies:
     listr2 "10.2.2"
 

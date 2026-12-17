@@ -44,7 +44,7 @@ runArgs:
   - "-p"
   - "9098"
   - "--label"
-  - "chekov.aliases.80=workflow,chekov.workflow,composer,presence,user-telemetry"
+  - "chekov.aliases.80=workflow,chekov.workflow,composer,presence,user-telemetry,workflow-oidc"
 
 # Optional: IDE plugins - shared project plugins like language support
 plugins:
