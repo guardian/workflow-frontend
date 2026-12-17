@@ -3,7 +3,7 @@ import { test as chromaticTest } from '@chromatic-com/playwright';
 import { test as base, createBdd } from "playwright-bdd";
 import { mergeTests } from '@playwright/test';
 import { expect } from "@chromatic-com/playwright";
-import { createPanDomainCookie, type Role } from "../setup/pan-domain-cookie";
+import { roles, type Role } from "../setup/users";
 import { readSharedStackInfo, type SharedStackInfo } from "../setup/shared-stack";
 import { installPresenceMock, type PresenceMock, type PresencePerson, type PresenceLocation } from "./shared/presence-mock";
 import { mockTelemetry, type TelemetryMock } from "./shared/telemetry-mock";
@@ -22,6 +22,8 @@ export type World = {
     newPieceTitle?: string;
     /** Set to true by dialog-intercept steps to verify a browser dialog was shown. */
     dialogSeen?: boolean;
+    /** Role to sign in as, chosen by an earlier step. */
+    role?: Role;
 };
 
 type WorkerFixtures = {
@@ -30,7 +32,7 @@ type WorkerFixtures = {
 };
 
 type TestFixtures = {
-    /** Signs the browser context in via a pan-domain cookie for the given role. */
+    /** Signs the browser context in through the OIDC provider as the given role. */
     signIn: (role?: Role) => Promise<void>;
     /** Per-scenario scratch space for sharing state between steps. */
     world: World;
@@ -78,16 +80,16 @@ export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerF
     baseURL: async ({ stack }, use) => {
         await use(stack.baseUrl);
     },
-    signIn: async ({ context, stack }, use) => {
+    signIn: async ({ page, stack }, use) => {
         await use(async (role: Role = "default") => {
-            const cookie = createPanDomainCookie(stack.panDomainPrivateKey, role);
-            await context.addCookies([
-                {
-                    name: "gutoolsAuth-assym",
-                    value: cookie,
-                    url: stack.baseUrl,
-                },
-            ]);
+            const appOrigin = new URL(stack.baseUrl).origin;
+            await page.goto("/login/status");
+            await page.locator('input[name="login"]').fill(roles[role]);
+            // The provider accepts any password for a listed user.
+            await page.locator('input[name="password"]').fill("e2e");
+            await page.getByRole("button", { name: "Sign-in" }).click();
+            await page.getByRole("button", { name: "Continue" }).click();
+            await page.waitForURL((url) => url.origin === appOrigin);
         });
     },
 });
