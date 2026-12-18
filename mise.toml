@@ -67,11 +67,6 @@ description = "Start the local stack with a staged production frontend"
 dir = "{{config_root}}/e2e-tests"
 run = "yarn dev:local:prod"
 
-[tasks."debug:chekov"]
-description = "Run the Chekov HTTP proxy (optional port argument; default 9099)"
-dir = "{{config_root}}"
-run = "sh e2e-tests/setup/chekov-proxy.sh"
-
 [tasks.debug]
 description = "Run e2e tests with detailed stack logs"
 dir = "{{config_root}}/e2e-tests"
