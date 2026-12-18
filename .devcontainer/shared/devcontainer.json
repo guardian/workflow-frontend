@@ -35,13 +35,7 @@
     }
   },
   "forwardPorts" : [
-    9090,
-    9091,
-    9098,
-    9099,
-    9070,
-    3132,
-    9081
+    9090
   ],
   "image" : "mcr.microsoft.com/devcontainers/base:ubuntu26.04",
   "remoteUser" : "vscode",
