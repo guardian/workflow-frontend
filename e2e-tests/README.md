@@ -38,12 +38,17 @@ the containers over HTTP. WireMock no longer serves HTTPS itself.
    PostgreSQL and LocalStack remain direct Docker-network dependencies, not
    HTTP services routed through nginx.
 
-3. **Host browser -> host nginx -> forwarded dev-container ports.** Host access
-   retains the existing host nginx configuration and TLS termination. Workflow
-   traffic goes straight to the frontend container through forwarded port 9090,
-   and the OIDC provider (`workflow-oidc`) through forwarded port 9091. Host routes
-   for Composer, Presence, and Telemetry use their existing forwarded HTTP ports
-   (9081, 9070, and 3132).
+3. **Host browser -> host Chekov -> dev container -> chekov.** Host access
+   uses a second Chekov instance running on the host (see
+   [Prerequisites](#prerequisites)). The dev container publishes its port 80,
+   which reaches the stack's chekov, on a host port chosen by Docker. Its
+   `chekov.aliases.80` label maps `workflow`, `workflow-oidc`, `composer`,
+   `presence`, `user-telemetry` and `chekov.workflow` under
+   `*.local.dev-gutools.co.uk` to that port. Host Chekov terminates TLS and
+   forwards HTTP to the stack's chekov, which routes to the containers. The
+   Playwright UI (9099) and report (9098) ports are also published and
+   labelled `playwright-ui.workflow` and `playwright-report.workflow`. No fixed
+   host ports are needed.
 
 Sign-in uses a real OAuth flow against an OIDC provider container
 (`OidcProviderContainer` from `@guardian/end-to-end-testing`) at
@@ -60,12 +65,14 @@ container ports unless an edge explicitly says "forwarded".
 flowchart LR
   subgraph host["Host machine"]
     HostBrowser["Host browser"]
-    HostNginx["Host nginx<br/>TLS termination :443"]
+    HostChekov["Host Chekov<br/>TLS termination :443<br/>Docker service discovery"]
   end
 
-  subgraph devcontainer["Dev container"]
+  subgraph devcontainer["Dev container<br/>published :80 / :9098 / :9099"]
     Chromium["Playwright Chromium"]
     TestRunner["Test runner<br/>Mock admin requests"]
+    PlaywrightUI["Playwright UI :9099"]
+    PlaywrightReport["Playwright report :9098"]
 
     subgraph stack["Docker stack"]
       Proxy["chekov<br/>HTTP :80 / HTTPS :443<br/>TLS termination and service discovery"]
@@ -79,10 +86,10 @@ flowchart LR
     end
   end
 
-  HostBrowser -->|"HTTPS"| HostNginx
-  HostNginx -->|"Workflow: forwarded HTTP :9090"| Frontend
-  HostNginx -->|"OIDC: forwarded HTTP :9091"| OIDC
-  HostNginx -->|"Forwarded HTTP :9081 / :9070 / :3132"| BrowserMocks
+  HostBrowser -->|"HTTPS *.local.dev-gutools.co.uk"| HostChekov
+  HostChekov -->|"HTTP via published :80<br/>workflow, workflow-oidc, composer,<br/>presence, user-telemetry, chekov.workflow"| Proxy
+  HostChekov -->|"HTTP via published :9099<br/>playwright-ui.workflow"| PlaywrightUI
+  HostChekov -->|"HTTP via published :9098<br/>playwright-report.workflow"| PlaywrightReport
 
   Chromium -->|"HTTPS service hostnames"| Proxy
   TestRunner -->|"HTTPS mock admin URLs"| Proxy
@@ -99,7 +106,7 @@ flowchart LR
 
   classDef proxy fill:#0d47a1,stroke:#90caf9,color:#fff;
   classDef mocked fill:#FDDA0D,color:#000;
-  class HostNginx,Proxy proxy;
+  class HostChekov,Proxy proxy;
   class OIDC,BrowserMocks,ServiceMocks,LocalStack mocked;
 ```
 
@@ -124,6 +131,34 @@ flowchart LR
   logs are written, without secret redaction, to `extra/chekov/`
   in the run's diagnostics directory. Container configuration is encoded in
   the setup code, not loaded from Compose at runtime.
+- **Chekov on the host** (optional) - needed only to open the app running in
+  the e2e stack, the Playwright UI or the Playwright report directly from a
+  browser on the host. See [guardian/chekov](https://github.com/guardian/chekov).
+  Rebuild the dev container after pulling this change so it publishes the
+  required ports and labels. On the host:
+
+  1. Stop dev-nginx if it is running, as Chekov needs ports 80 and 443:
+
+     ```bash
+     sudo nginx -s stop
+     ```
+
+  2. Pull and run Chekov, mounting the mkcert CA directory (the path below is
+     the macOS default; run `mkcert -CAROOT` to find yours):
+
+     ```bash
+     docker pull ghcr.io/guardian/chekov/nginx:latest
+
+     docker run -d --name chekov --restart unless-stopped \
+       -p 80:80 -p 443:443 \
+       -v /var/run/docker.sock:/var/run/docker.sock:ro \
+       -v "$HOME/Library/Application Support/mkcert:/etc/nginx/mkcert:ro" \
+       'ghcr.io/guardian/chekov/nginx:latest'
+     ```
+
+  3. Check it is running at `https://chekov.local.dev-gutools.co.uk`. The
+     stack's chekov is at `https://chekov.workflow.local.dev-gutools.co.uk`
+     while the stack is running.
 
 Workflow Frontend uses `ApplicationContainer` from `@guardian/end-to-end-testing`.
 It pulls the package's prebuilt application image from GHCR, bind-mounts this
@@ -195,7 +230,9 @@ expose a port for a browser to access its Playwright UI.
 yarn test:ui
 ```
 
-The Playwright UI can be accessed via `http://localhost:9099/` on the host system.
+The Playwright UI can be accessed via
+`https://playwright-ui.workflow.local.dev-gutools.co.uk` on the host system
+(requires [Chekov on the host](#prerequisites)).
 
 The mise equivalent is `mise run test:ui`, which runs independently of
 `dev:local`. To reuse a long-running stack, start `mise run dev:local` in a separate
@@ -236,9 +273,7 @@ yarn dev:local
 
 On the host, open `https://workflow.local.dev-gutools.co.uk` and sign in on the
 OIDC page with any email in [fixtures/oidc/users.json](fixtures/oidc/users.json)
-and any password. Host nginx needs the `workflow-oidc` mapping from
-[nginx/nginx-mapping.yml](../nginx/nginx-mapping.yml); rerun `dev-nginx setup-app`
-after pulling this change.
+and any password. This requires [Chekov on the host](#prerequisites).
 
 ### Viewing the reports
 
@@ -264,8 +299,8 @@ artifact, retained for 14 days after successful or failed runs, excluding
 cancelled runs. Failed jobs include a direct link to it. Stack logs are included
 even when setup fails before HTML reports are generated.
 
-The Playwright report is served via port 9098 which is mapped to the same port number
-of the host. So you can open it by `http://localhost:9098` on your host directly.
+With [Chekov on the host](#prerequisites), open the Playwright report at
+`https://playwright-report.workflow.local.dev-gutools.co.uk` on the host.
 
 ### Stack logs
 
