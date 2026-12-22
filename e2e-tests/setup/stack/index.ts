@@ -8,14 +8,14 @@ import {
     sequence,
     type StackDiagnostics,
 } from "@guardian/end-to-end-testing";
-import { Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
-import { E2E_LOG_ROOT } from "../constants";
+import { Network, type GenericContainer, type StartedNetwork, type StartedTestContainer } from "testcontainers";
+import { E2E_LOG_ROOT, STACK_URLS } from "../constants";
 import { generatePanDomainKeys } from "../pan-domain-keys";
 import { seedDatabase } from "./seed-database";
 import { seedS3 } from "./seed-s3";
 import { seedSecrets } from "./seed-secrets";
 import { seedDynamodb } from "./seed-dynamodb";
-import { clearSharedStackInfo, writeSharedStackInfo } from "../shared-stack";
+import { publishStackReadiness, waitForRoutedStack, WORKFLOW_STACK_LABEL } from "../shared-stack";
 import {
     awsContainer,
     mockWiremockContainer,
@@ -25,9 +25,6 @@ import {
     chekovContainer,
     oidcProviderContainer,
     workflowContainer,
-    CAPI_HOSTNAME,
-    COMPOSER_HOSTNAME,
-    TELEMETRY_HOSTNAME,
 } from "./containers";
 
 type StartupContext = {
@@ -66,7 +63,9 @@ export async function startLocalStack(
     const diagnostics = options.diagnostics ?? createStackDiagnostics(E2E_LOG_ROOT);
     const resources = createStackResourceTracker();
     const startup = new AbortController();
-    const startContainer = createTrackedContainerStarter(resources, diagnostics, startup.signal);
+    const startTrackedContainer = createTrackedContainerStarter(resources, diagnostics, startup.signal);
+    const startContainer = (name: string, definition: GenericContainer) =>
+        startTrackedContainer(name, definition.withLabels({ [WORKFLOW_STACK_LABEL]: "true" }));
     const abortStartup = () => startup.abort(signal?.reason);
     const { step, run } = createStartupTaskRunner<StartupContext>(diagnostics, startup);
     let cleanup: Promise<void> | undefined;
@@ -81,7 +80,6 @@ export async function startLocalStack(
             if (diagnostics.live) console.log();
             const failures = await cleanupTasks.run([sequence("Cleanup", [
                 ...cleanupTasks.ownedResourceSteps(resources),
-                cleanupTasks.step("remove:metadata", async () => clearSharedStackInfo(e2eRoot, diagnostics.runId)),
             ])], {});
             if (failures > 0) throw new Error(`Stack cleanup failed. See ${diagnostics.directory}/stack.log`);
         } finally {
@@ -102,14 +100,6 @@ export async function startLocalStack(
             network: requireStarted(context.network, "network"),
             e2eRoot,
         });
-        const baseUrl = "https://workflow.local.dev-gutools.co.uk";
-        const connection = {
-            baseUrl,
-            mockApiUrl: `https://${CAPI_HOSTNAME}.local.dev-gutools.co.uk`,
-            mockComposerApiUrl: `https://${COMPOSER_HOSTNAME}.local.dev-gutools.co.uk`,
-            mockTelemetryApiUrl: `https://${TELEMETRY_HOSTNAME}.local.dev-gutools.co.uk`,
-        };
-
         if (diagnostics.live) console.log();
         await run([sequence("Startup", [
             step("create:network", async (context) => {
@@ -144,11 +134,12 @@ export async function startLocalStack(
             ]),
             // Datastore creates the schema during startup, so seed after it is ready.
             step("seed:datastore", ({ db }) => seedDatabase(requireStarted(db, "PostgreSQL"), e2eRoot)),
-            step("publish:stack", async () => writeSharedStackInfo(e2eRoot, { ...connection, runId: diagnostics.runId })),
+            step("publish:stack", () => publishStackReadiness(startup.signal)),
+            step("check:routed-stack", () => waitForRoutedStack(startup.signal)),
         ])], {}, signal);
-        diagnostics.log(`stack ready at ${baseUrl}`);
+        diagnostics.log(`stack ready at ${STACK_URLS.baseUrl}`);
 
-        return { ...connection, stop };
+        return { ...STACK_URLS, stop };
     } catch (error) {
         await stop().catch((cleanupError) => diagnostics.error("cleanup:stack", cleanupError));
         throw error;

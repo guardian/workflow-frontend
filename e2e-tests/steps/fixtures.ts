@@ -1,10 +1,9 @@
-import path from "path";
 import { test as chromaticTest } from '@chromatic-com/playwright';
 import { test as base, createBdd } from "playwright-bdd";
 import { mergeTests } from '@playwright/test';
 import { expect } from "@chromatic-com/playwright";
 import { roles, type Role } from "../setup/users";
-import { readSharedStackInfo, type SharedStackInfo } from "../setup/shared-stack";
+import { STACK_URLS } from "../setup/constants";
 import { installPresenceMock, type PresenceMock, type PresencePerson, type PresenceLocation } from "./shared/presence-mock";
 import { mockTelemetry, type TelemetryMock } from "./shared/telemetry-mock";
 import { mockComposer, type ComposerMock } from "./shared/composer-api-mock";
@@ -28,7 +27,7 @@ export type World = {
 
 type WorkerFixtures = {
     /** Connection details shared by every test in this worker. */
-    stack: SharedStackInfo;
+    stack: typeof STACK_URLS;
 };
 
 type TestFixtures = {
@@ -49,11 +48,7 @@ type TestFixtures = {
 export const test = mergeTests(chromaticTest, base).extend<TestFixtures, WorkerFixtures>({
     stack: [
         async ({ }, use) => {
-            const stack = readSharedStackInfo(path.join(__dirname, ".."));
-            if (!stack) {
-                throw new Error("Stack connection details are missing; global setup must complete before tests run");
-            }
-            await use(stack);
+            await use(STACK_URLS);
         },
         { scope: "worker" },
     ],

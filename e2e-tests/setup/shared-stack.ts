@@ -1,68 +1,41 @@
-import { randomUUID } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { getContainerRuntimeClient } from "testcontainers";
+import { BASE_DOMAIN, STACK_URLS } from "./constants";
+import {
+    DATASTORE_NAME, HOST_COMPOSER_HTTP_PORT, HOST_FRONTEND_PORT, HOST_OIDC_PORT, LOCALSTACK_ROUTE_HOST,
+    MOCK_WIREMOCK_CONFIGS, OIDC_DISCOVERY_DOCUMENT_URL,
+} from "./stack/containers";
 
-const OWNER_READ_WRITE = 0o600;
-const OWNER_READ_WRITE_EXECUTE = 0o700;
 const HEALTHCHECK_ATTEMPTS = 3;
 const HEALTHCHECK_TIMEOUT_MS = 2_000;
+const STACK_READY_PATH = "/__workflow-e2e/ready";
+export const WORKFLOW_STACK_LABEL = "com.gu.workflow.e2e-stack";
 
-export type SharedStackInfo = {
-    baseUrl: string;
-    mockApiUrl: string;
-    mockComposerApiUrl: string;
-    mockTelemetryApiUrl: string;
-    runId?: string;
-};
-
-const SHARED_STACK_FILE = "target/tmp/e2e-local-stack.json";
-
-export function writeSharedStackInfo(
-    e2eRoot: string,
-    info: SharedStackInfo & { runId: string },
-): void {
-    const filePath = path.join(e2eRoot, SHARED_STACK_FILE);
-    fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: OWNER_READ_WRITE_EXECUTE });
-    const temporaryPath = `${filePath}.${randomUUID()}.tmp`;
-
-    try {
-        fs.writeFileSync(temporaryPath, JSON.stringify(info, null, 2), {
-            encoding: "utf8",
-            mode: OWNER_READ_WRITE,
-            flag: "wx",
-        });
-        fs.renameSync(temporaryPath, filePath);
-    } finally {
-        fs.rmSync(temporaryPath, { force: true });
-    }
+async function listStackContainers(): Promise<string[]> {
+    const { container } = await getContainerRuntimeClient();
+    return (await container.list())
+        .filter(({ Labels }) => Labels[WORKFLOW_STACK_LABEL] === "true")
+        .flatMap(({ Names }) => Names);
 }
 
-export function clearSharedStackInfo(e2eRoot: string, runId: string): void {
-    if (readSharedStackInfo(e2eRoot)?.runId === runId) {
-        fs.rmSync(path.join(e2eRoot, SHARED_STACK_FILE), { force: true });
+export async function publishStackReadiness(signal: AbortSignal): Promise<void> {
+    const response = await fetch(`http://localhost:${HOST_COMPOSER_HTTP_PORT}/__admin/mappings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            request: { method: "GET", urlPath: STACK_READY_PATH },
+            response: { status: 200 },
+        }),
+        redirect: "manual",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(HEALTHCHECK_TIMEOUT_MS)]),
+    });
+
+    await response.body?.cancel();
+
+    if (!response.ok) {
+        throw new Error(`Could not publish Workflow stack readiness: WireMock returned HTTP ${response.status}`);
     }
 }
-
-export function readSharedStackInfo(e2eRoot: string): SharedStackInfo | undefined {
-    try {
-        const parsed = JSON.parse(fs.readFileSync(path.join(e2eRoot, SHARED_STACK_FILE), "utf8"));
-        if (
-            parsed &&
-            typeof parsed.baseUrl === "string" &&
-            typeof parsed.mockApiUrl === "string" &&
-            typeof parsed.mockComposerApiUrl === "string" &&
-            typeof parsed.mockTelemetryApiUrl === "string"
-        ) {
-            return parsed as SharedStackInfo;
-        }
-    } catch {
-        return undefined;
-    }
-
-    return undefined;
-}
-
-type SharedStackStatus = "healthy" | "unavailable" | "missing";
 
 function isConnectionRefused(error: unknown): boolean {
     if (typeof error !== "object" || error === null) {
@@ -80,27 +53,103 @@ function isConnectionRefused(error: unknown): boolean {
     return "cause" in error && isConnectionRefused(error.cause);
 }
 
-export async function checkSharedStack(baseUrl: string): Promise<SharedStackStatus> {
-    let allConnectionsRefused = true;
-
-    for (let attempt = 0; attempt < HEALTHCHECK_ATTEMPTS; attempt++) {
+async function probeEndpoint(url: string, signal?: AbortSignal, attempts = 1) {
+    let failure: string | undefined;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        signal?.throwIfAborted();
+        const timeout = AbortSignal.timeout(HEALTHCHECK_TIMEOUT_MS);
         try {
-            const response = await fetch(new URL("/management/healthcheck", baseUrl), {
+            const response = await fetch(url, {
                 redirect: "manual",
-                signal: AbortSignal.timeout(HEALTHCHECK_TIMEOUT_MS),
+                signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
             });
-            allConnectionsRefused = false;
             await response.body?.cancel().catch(() => { });
+            signal?.throwIfAborted();
+
             if (response.status === 200) {
-                return "healthy";
+                return { state: "healthy" as const };
             }
+
+            failure = `HTTP ${response.status}`;
         } catch (error) {
-            if (!isConnectionRefused(error)) {
-                allConnectionsRefused = false;
+            signal?.throwIfAborted();
+
+            if (isConnectionRefused(error)) {
+                break;
             }
+
+            const cause = error instanceof Error ? error.cause ?? error : error;
+            failure = cause instanceof Error ? cause.message : String(cause);
         }
     }
-    // A compiling or unhealthy shared stack may still own the fixed host ports.
-    // Only repeated connection refusals justify trying to start another stack.
-    return allConnectionsRefused ? "missing" : "unavailable";
+    return failure === undefined
+        ? { state: "refused" as const, failure: "connection refused" }
+        : { state: "unavailable" as const, failure };
+}
+
+async function checkRoutedStack(signal?: AbortSignal, workflowAttempts = 1): Promise<"healthy" | "missing"> {
+    const endpoints: { name: string; url: string; attempts?: number }[] = [
+        { name: "Workflow", url: `${STACK_URLS.baseUrl}/management/healthcheck`, attempts: workflowAttempts },
+        { name: "OIDC", url: OIDC_DISCOVERY_DOCUMENT_URL },
+        { name: "Datastore", url: `https://${DATASTORE_NAME}.${BASE_DOMAIN}/management/healthcheck` },
+        { name: "LocalStack", url: `https://${LOCALSTACK_ROUTE_HOST}/_localstack/health` },
+        ...Object.values(MOCK_WIREMOCK_CONFIGS).map(({ name, hostname }) => ({
+            name, url: `https://${hostname}.${BASE_DOMAIN}/__admin/health`,
+        })),
+    ];
+    const results = await Promise.all(endpoints.map(async ({ name, url, attempts }) => ({
+        name, ...await probeEndpoint(url, signal, attempts),
+    })));
+
+    if (results.every(({ state }) => state === "healthy")) {
+        const readiness = await probeEndpoint(`${STACK_URLS.mockComposerApiUrl}${STACK_READY_PATH}`, signal);
+        if (readiness.state === "healthy") return "healthy";
+        throw new Error(`The Workflow stack is not ready (${readiness.failure}). Wait for seeding to finish or restart dev:local.`);
+    }
+
+    if (results.every(({ state }) => state === "refused")) return "missing";
+
+    const failures = results.flatMap((result) =>
+        result.state === "healthy" ? [] : [`${result.name}: ${result.failure}`],
+    );
+
+    throw new Error(`Existing Workflow stack is not healthy (${failures.join(", ")}). Wait for it or stop it before retrying.`);
+}
+
+export async function checkSharedStack(signal?: AbortSignal, listContainers = listStackContainers): Promise<"healthy" | "missing"> {
+    const status = await checkRoutedStack(signal, HEALTHCHECK_ATTEMPTS);
+
+    if (status === "healthy") return status;
+
+    const [frontend, oidc] = await Promise.all([
+        probeEndpoint(`http://localhost:${HOST_FRONTEND_PORT}/management/healthcheck`, signal),
+        probeEndpoint(`http://localhost:${HOST_OIDC_PORT}/.well-known/openid-configuration`, signal),
+    ]);
+
+    if (frontend.state !== "refused" || oidc.state !== "refused") {
+        throw new Error("The Workflow stack is not reachable via Chekov, but Workflow or OIDC is still listening. Stop the existing stack or restore Chekov before retrying.");
+    }
+
+    signal?.throwIfAborted();
+    const containers = await listContainers();
+    signal?.throwIfAborted();
+
+    if (containers.length > 0) {
+        throw new Error(`The Workflow stack is not reachable via Chekov, but containers are still running: ${containers.join(", ")}. Stop the existing stack before retrying.`);
+    }
+
+    return "missing";
+}
+
+export async function waitForRoutedStack(signal: AbortSignal): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            if (await checkRoutedStack(signal) === "healthy") return;
+            throw new Error("All Workflow stack routes refused connections via Chekov");
+        } catch (error) {
+            signal.throwIfAborted();
+            if (attempt === HEALTHCHECK_ATTEMPTS) throw error;
+        }
+        await setTimeout(500, undefined, { signal });
+    }
 }

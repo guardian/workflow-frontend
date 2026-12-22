@@ -251,10 +251,18 @@ yarn dev:local
 yarn test
 ```
 
-Tests reuse a healthy shared stack and leave it running afterwards. If setup
-reports that it is unhealthy, wait for recompilation or restart it in terminal 1
-before retrying. Press `Ctrl+C` in terminal 1 to stop it; shutdown may wait for
-in-flight builds and readiness checks to finish.
+Setup probes Workflow, OIDC, Datastore, LocalStack, and the WireMock services
+through the devcontainer's Chekov. A readiness endpoint registered in the
+Composer mock after seeding must also respond through Chekov before a fresh
+stack is ready or an existing stack can be reused.
+Tests leave a reused stack running afterwards. CI requires a fresh stack.
+
+Setup only starts a stack if all probes refuse connections, including direct
+checks on the Workflow and OIDC ports when Chekov is unreachable, and Docker
+has no running containers labelled as part of the Workflow e2e stack. If setup
+reports an unhealthy or incomplete stack, wait for it to finish starting or
+restart it in terminal 1. Press `Ctrl+C` in terminal 1 to stop it; shutdown may
+wait for in-flight builds and readiness checks to finish.
 
 Run one test invocation and at most one shared stack per checkout at a time;
 stacks use fixed host ports.
@@ -369,10 +377,9 @@ e2e-tests/
 
 ## How a test run fits together
 
-1. **`setup/global-setup.ts`** starts the stack (or reuses a shared one). The stack owns
-   its connection details in `target/tmp/e2e-local-stack.json`.
-2. **`steps/fixtures.ts`** reads that file to point every test at the stack,
-   provides a `signIn` helper (real OIDC login), a per-scenario `world`
+1. **`setup/global-setup.ts`** probes the stack and either reuses it or starts a fresh one.
+2. **`steps/fixtures.ts`** uses the configured stack URLs and provides a
+  `signIn` helper (real OIDC login), a per-scenario `world`
    scratch space, and mock objects (`presence`, `telemetry`, `composerMock`).
 3. **`bddgen`** turns the `.feature` files into runnable Playwright tests using
   the step definitions in `steps/` and writes them to `target/.features-gen/`.
