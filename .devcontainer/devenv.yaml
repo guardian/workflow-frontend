@@ -21,12 +21,6 @@ modules:
 # Optional: Ports to forward
 forwardPorts:
   - 9090  # workflow frontend
-  - 9091  # workflow OIDC provider
-  - 9098  # Playwright report
-  - 9099  # Playwright UI
-  - 9070  # Presence
-  - 3132  # User telemetry
-  - 9081  # Composer API
 
 # Optional: Mount directories from host to container
 # mounts:
@@ -35,6 +29,16 @@ forwardPorts:
 containerEnv:
   - name: DEVCONTAINER
     value: "true"
+
+runArgs:
+  - "-p"
+  - "80"
+  - "-p"
+  - "9099"
+  - "-p"
+  - "9098"
+  - "--label"
+  - "chekov.aliases.80=workflow,chekov.workflow,composer,presence,user-telemetry,workflow-oidc"
 
 # Optional: IDE plugins - shared project plugins like language support
 plugins:

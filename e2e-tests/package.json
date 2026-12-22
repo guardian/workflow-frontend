@@ -6,11 +6,11 @@
   "scripts": {
     "test": "bddgen && ./setup/checkout-datastore && NODE_EXTRA_CA_CERTS=\"$HOME/.local/share/mkcert/rootCA.pem\" playwright test",
     "test:ci": "bddgen && playwright test",
-    "test:ui": "bddgen && ./setup/checkout-datastore && NODE_EXTRA_CA_CERTS=\"$HOME/.local/share/mkcert/rootCA.pem\" playwright test --ui-port=9099",
+    "test:ui": "bddgen && ./setup/checkout-datastore && NODE_EXTRA_CA_CERTS=\"$HOME/.local/share/mkcert/rootCA.pem\" playwright test --ui-host=0.0.0.0 --ui-port=9099",
     "dev:local": "./setup/checkout-datastore && tsx setup/dev.ts",
     "dev:local:prod": "APP_MODE=prod yarn dev:local",
     "debug": "E2E_DEBUG=1 yarn test",
-    "test:report": "playwright show-report target/playwright-report --port 9098",
+    "test:report": "playwright show-report target/playwright-report --host 0.0.0.0 --port 9098",
     "help": "yarn run --non-interactive",
     "chromatic": "chromatic --playwright --exit-zero-on-changes"
   },
