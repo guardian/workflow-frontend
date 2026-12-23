@@ -27,6 +27,7 @@ const LOCALSTACK_PORT = 4566;
 
 // Fixed host ports, forwarded by the devcontainer and mapped by host nginx (nginx/nginx-mapping.yml).
 export const CONTAINER_FRONTEND_PORT = 9090;
+export const APPLICATION_HEALTH_PATH = "/management/healthcheck";
 export const HOST_FRONTEND_PORT = 9090;
 export const HOST_OIDC_PORT = 9091;
 const FRONTEND_NAME = "workflow-frontend";
@@ -44,7 +45,7 @@ const MKCERT_ROOT_DIR = path.join(os.homedir(), ".local/share/mkcert");
 const CA_ROOT_CERT_FILE = path.join(MKCERT_ROOT_DIR, "rootCA.pem");
 const FRONTEND_OAUTH_CALLBACK_URL = `https://${FRONTEND_HOSTNAME}.${BASE_DOMAIN}/oauthCallback`;
 export const DATASTORE_NAME = "workflow-datastore";
-const DATASTORE_PORT = 9095;
+export const DATASTORE_PORT = 9095;
 const PREFERENCES_HOSTNAME = "preferences";
 const TAG_MANAGER_HOSTNAME = "tagmanager";
 export const HOST_COMPOSER_HTTP_PORT = 9081;
@@ -215,11 +216,12 @@ export function datastoreContainer({
         network,
         exposedPorts: [{ port: DATASTORE_PORT, hostNames: [DATASTORE_NAME] }],
         healthCheckPort: DATASTORE_PORT,
-        healthCheckPath: "/management/healthcheck",
+        healthCheckPath: APPLICATION_HEALTH_PATH,
         projectHostPath: getBackendDir(e2eRoot),
         projectContainerPath: "/workflow-backend",
         caRootCertFile: CA_ROOT_CERT_FILE,
     })
+        .withWaitStrategy(Wait.forAll([]))
         .withCommand([
             "mise", "exec", "--", "sbt",
             "-Dconfig.file=datastore/conf/application.e2e.conf",
@@ -262,12 +264,13 @@ export function workflowContainer({
             hostNames: [FRONTEND_HOSTNAME],
         }],
         healthCheckPort: CONTAINER_FRONTEND_PORT,
-        healthCheckPath: "/management/healthcheck",
+        healthCheckPath: APPLICATION_HEALTH_PATH,
         projectHostPath: path.resolve(e2eRoot, ".."),
         projectContainerPath: "/workflow-frontend",
         caRootCertFile: CA_ROOT_CERT_FILE,
         baseDomain: BASE_DOMAIN,
     })
+        .withWaitStrategy(Wait.forAll([]))
         .withCommand(["mise", "exec", "--", "bash", "e2e-tests/container-images/start-workflow-frontend", mode])
         .withEnvironment({
             AWS_ENDPOINT_URL_S3: `https://${S3_ENDPOINT_HOST}`,
