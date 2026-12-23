@@ -13,14 +13,14 @@ import {
     StartedNetwork,
     Wait,
 } from "testcontainers";
+import { BASE_DOMAIN, CAPI_HOSTNAME, COMPOSER_HOSTNAME, FRONTEND_HOSTNAME, TELEMETRY_HOSTNAME } from "../constants";
 
 // LocalStack accepts any credentials by default (signature validation is off);
 // the conventional dummy pair keeps the SDKs and awslocal happy.
 export const S3_ACCESS_KEY_ID = "test";
 export const S3_SECRET_ACCESS_KEY = "test";
-const BASE_DOMAIN = "local.dev-gutools.co.uk";
 const LOCALSTACK_HOST = "localstack";
-const LOCALSTACK_ROUTE_HOST = `${LOCALSTACK_HOST}.${BASE_DOMAIN}`;
+export const LOCALSTACK_ROUTE_HOST = `${LOCALSTACK_HOST}.${BASE_DOMAIN}`;
 const S3_ENDPOINT_HOST = `s3.${LOCALSTACK_ROUTE_HOST}`;
 // LocalStack serves every enabled service (S3, DynamoDB, ...) on this one port.
 const LOCALSTACK_PORT = 4566;
@@ -28,10 +28,9 @@ const LOCALSTACK_PORT = 4566;
 // Fixed host ports, forwarded by the devcontainer and mapped by host nginx (nginx/nginx-mapping.yml).
 export const CONTAINER_FRONTEND_PORT = 9090;
 export const APPLICATION_HEALTH_PATH = "/management/healthcheck";
-const HOST_FRONTEND_PORT = 9090;
-const HOST_OIDC_PORT = 9091;
+export const HOST_FRONTEND_PORT = 9090;
+export const HOST_OIDC_PORT = 9091;
 const FRONTEND_NAME = "workflow-frontend";
-const FRONTEND_HOSTNAME = "workflow";
 const OIDC_HOSTNAME = "workflow-oidc";
 // OidcProviderContainer always serves on this container port.
 const OIDC_CONTAINER_PORT = 8080;
@@ -45,16 +44,13 @@ export const MOCK_TWO_FACTOR_AUTH_GROUP_ID = "mock-2fa-group@example.invalid";
 const MKCERT_ROOT_DIR = path.join(os.homedir(), ".local/share/mkcert");
 const CA_ROOT_CERT_FILE = path.join(MKCERT_ROOT_DIR, "rootCA.pem");
 const FRONTEND_OAUTH_CALLBACK_URL = `https://${FRONTEND_HOSTNAME}.${BASE_DOMAIN}/oauthCallback`;
-const DATASTORE_NAME = "workflow-datastore";
+export const DATASTORE_NAME = "workflow-datastore";
 export const DATASTORE_PORT = 9095;
-export const CAPI_HOSTNAME = "iam-preview-content";
 const PREFERENCES_HOSTNAME = "preferences";
 const TAG_MANAGER_HOSTNAME = "tagmanager";
-export const COMPOSER_HOSTNAME = "composer";
-const HOST_COMPOSER_HTTP_PORT = 9081;
+export const HOST_COMPOSER_HTTP_PORT = 9081;
 const PRESENCE_HOSTNAME = "presence";
 const HOST_PRESENCE_HTTP_PORT = 9070;
-export const TELEMETRY_HOSTNAME = "user-telemetry";
 const HOST_TELEMETRY_HTTP_PORT = 3132;
 // MockApiContainer always serves WireMock on this container port.
 const MOCK_API_CONTAINER_PORT = 80;

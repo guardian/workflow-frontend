@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { prepareTestStack } from "./global-setup";
 import globalTeardown from "./global-teardown";
-import { readSharedStackInfo, writeSharedStackInfo } from "./shared-stack";
+import { checkSharedStack } from "./shared-stack";
 import { trackSetup } from "./state";
 
 const connection = {
@@ -16,22 +16,33 @@ const connection = {
     mockTelemetryApiUrl: "http://localhost:3132",
 };
 
+function connectionRefused() {
+    return new TypeError("fetch failed", {
+        cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
+    });
+}
+
 test("teardown waits for interrupted startup cleanup", async (context) => {
     context.mock.method(console, "log", () => { });
+    context.mock.method(globalThis, "fetch", async () => { throw connectionRefused(); });
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-stack-test-"));
     context.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const shutdown = new AbortController();
     const interruption = new Error("Local stack interrupted by SIGINT");
     let finishCleanup!: () => void;
     const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
 
     const setup = trackSetup(prepareTestStack(root, async (_root, options) => {
         assert.equal(options?.signal, shutdown.signal);
+        markStarted();
         await cleanup;
         shutdown.signal.throwIfAborted();
         throw new Error("Expected stack startup to be interrupted");
-    }, path.join(root, "logs"), shutdown.signal));
+    }, path.join(root, "logs"), shutdown.signal, (signal) => checkSharedStack(signal, async () => [])));
 
+    await started;
     shutdown.abort(interruption);
 
     const setupRejected = assert.rejects(setup, (error) => error === interruption);
@@ -51,30 +62,40 @@ for (const failure of ["HTTP 503 followed by connection refusals", "timeouts"] a
         context.mock.method(console, "error", () => { });
         const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-stack-test-"));
         context.after(() => fs.rmSync(root, { recursive: true, force: true }));
-        const shared = { ...connection, runId: "shared" };
-        writeSharedStackInfo(root, shared);
 
         let responded = false;
-        context.mock.method(globalThis, "fetch", async () => {
-            if (failure === "timeouts") {
+        context.mock.method(globalThis, "fetch", async (url: string) => {
+            if (failure === "timeouts" && url.includes("workflow-oidc.")) {
                 throw new DOMException("Health check timed out", "TimeoutError");
             }
-            if (!responded) {
+            if (failure !== "timeouts" && url.includes("https://workflow.") && !responded) {
                 responded = true;
                 return new Response(null, { status: 503 });
             }
-            throw new TypeError("fetch failed", {
-                cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
-            });
+            throw connectionRefused();
         });
 
         let started = false;
         await assert.rejects(prepareTestStack(root, async () => {
             started = true;
             return { ...connection, async stop() { } };
-        }, path.join(root, "logs")), /Shared stack at .* is not healthy/);
+        }, path.join(root, "logs")), failure === "timeouts" ? /OIDC: Health check timed out/ : /Workflow: HTTP 503/);
 
         assert.equal(started, false);
-        assert.deepEqual(readSharedStackInfo(root), shared);
     });
 }
+
+test("does not reuse a healthy stack while seeding is pending", async (context) => {
+    context.mock.method(globalThis, "fetch", async (url: string) =>
+        new Response(null, { status: url.endsWith("/__workflow-e2e/ready") ? 404 : 200 }),
+    );
+    await assert.rejects(checkSharedStack(), /stack is not ready \(HTTP 404\)/);
+});
+
+test("does not report an absent stack when only PostgreSQL remains", async (context) => {
+    context.mock.method(globalThis, "fetch", async () => { throw connectionRefused(); });
+    await assert.rejects(
+        checkSharedStack(undefined, async () => ["/workflow-postgres"]),
+        /containers are still running: \/workflow-postgres/,
+    );
+});

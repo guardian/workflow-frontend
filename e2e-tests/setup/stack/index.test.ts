@@ -6,7 +6,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { GenericContainer, Network, type StartedNetwork, type StartedTestContainer } from "testcontainers";
-import { readSharedStackInfo, writeSharedStackInfo } from "../shared-stack";
 import { startLocalStack } from "./index";
 
 test("interrupted startup waits for containers and preserves the interruption when cleanup fails", { timeout: 5_000 }, async (context) => {
@@ -14,14 +13,6 @@ test("interrupted startup waits for containers and preserves the interruption wh
     const e2eRoot = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-startup-test-"));
     context.after(() => fs.rmSync(e2eRoot, { recursive: true, force: true }));
     const diagnostics = createStackDiagnostics(path.join(e2eRoot, "target", "logs"));
-    const otherStackInfo = {
-        runId: "other-run",
-        baseUrl: "http://localhost:9090",
-        mockApiUrl: "http://localhost:9080",
-        mockComposerApiUrl: "http://localhost:9081",
-        mockTelemetryApiUrl: "http://localhost:3132",
-    };
-    writeSharedStackInfo(e2eRoot, otherStackInfo);
 
     const stopped: string[] = [];
     const network = {
@@ -67,6 +58,5 @@ test("interrupted startup waits for containers and preserves the interruption wh
 
     assert.deepEqual(stopped, ["container", "container", "container", "network"]);
     assert.equal(startContainerMock.mock.callCount(), expectedInfrastructureStarts);
-    assert.deepEqual(readSharedStackInfo(e2eRoot), otherStackInfo);
     assert.match(fs.readFileSync(path.join(diagnostics.directory, "stack.log"), "utf8"), /Container stop failed/);
 });

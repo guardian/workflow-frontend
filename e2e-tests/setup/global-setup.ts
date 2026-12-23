@@ -1,7 +1,7 @@
 import { createStackDiagnostics } from "@guardian/end-to-end-testing";
 import path from "node:path";
-import { E2E_LOG_ROOT } from "./constants";
-import { checkSharedStack, readSharedStackInfo } from "./shared-stack";
+import { E2E_LOG_ROOT, STACK_URLS } from "./constants";
+import { checkSharedStack } from "./shared-stack";
 import { startLocalStack } from "./stack";
 import { trackSetup } from "./state";
 
@@ -10,29 +10,18 @@ export async function prepareTestStack(
     startStack = startLocalStack,
     logRoot = E2E_LOG_ROOT,
     signal?: AbortSignal,
+    probeStack = checkSharedStack,
 ): Promise<(() => Promise<void>) | undefined> {
     const diagnostics = createStackDiagnostics(logRoot);
 
     try {
-        const shared = readSharedStackInfo(e2eRoot);
-        if (shared) {
-            const status = await diagnostics.recordStep("check:shared-stack", () =>
-                checkSharedStack(shared.baseUrl),
-            );
-            if (status === "healthy") {
-                diagnostics.log(`Reusing healthy shared stack at ${shared.baseUrl}; it will be left running`);
-                return;
+        const status = await diagnostics.recordStep("check:shared-stack", () => probeStack(signal));
+        if (status === "healthy") {
+            if (process.env.CI) {
+                throw new Error("A healthy Workflow stack is already running. CI requires a fresh stack.");
             }
-            if (status !== "missing") {
-                throw new Error(
-                    `Shared stack at ${shared.baseUrl} is not healthy and may still hold its ports. ` +
-                    "Wait for recompilation or restart it from its dev:local terminal, then retry.",
-                );
-            }
-            diagnostics.log(
-                "Shared frontend is no longer listening; starting a new stack. " +
-                "If ports are still in use, stop the old dev:local process and retry.",
-            );
+            diagnostics.log(`Reusing healthy shared stack at ${STACK_URLS.baseUrl}; it will be left running`);
+            return;
         }
 
         signal?.throwIfAborted();
