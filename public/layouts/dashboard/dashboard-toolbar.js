@@ -67,7 +67,7 @@ angular.module('wfDashboardToolbar', ['wfFiltersService', 'wfDateService', 'wfPr
                 // Found a matching desk
                 return $scope.desks.filter((el) => el.id === selectedSectionsInDesksOption[0].deskId)[0];
             } else {
-                // Custom cofiguration -> selectedDesk = 'Custom'
+                // Custom configuration -> selectedDesk = 'Custom'
                 return $scope.desks[0];
             }
         }

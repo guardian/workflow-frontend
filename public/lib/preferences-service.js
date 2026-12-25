@@ -11,7 +11,7 @@ angular.module('wfPreferencesService', [])
             class PreferencesService {
 
                 /**
-                 * Constructor for prefs service. Set users email locally and kick off retrieval of users prefs
+                 * Constructor for prefs service. Set user's email locally and kick off retrieval of user's prefs
                  * from prefs app
                  */
                 constructor() {
@@ -43,7 +43,7 @@ angular.module('wfPreferencesService', [])
                 }
 
                 /**
-                 * Return a promise of an http request to the preferences application for the users entire preference object
+                 * Return a promise of an http request to the preferences application for the user's entire preference object
                  * @returns {HttpPromise}
                  */
                 retrievePrefrences() {
@@ -55,7 +55,7 @@ angular.module('wfPreferencesService', [])
                 }
 
                 /**
-                 * Perform a cutsom parse on returned preference data as we only care about the users prefs for workflow
+                 * Perform a custom parse on returned preference data as we only care about the user's prefs for workflow
                  * and want the data pre-parsed in to js objects ready for use
                  * @param data
                  * @param headersGetter
