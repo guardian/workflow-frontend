@@ -69,7 +69,7 @@ function punters ($rootScope) {
 
                     // Update model
                     $scope.stub.assigneeEmail = userEmail;
-                    $scope.stub.assignee = userEmail?.substring(0,128); // TODO can we get rid of this field all together
+                    $scope.stub.assignee = userEmail?.substring(0,128); // TODO can we get rid of this field altogether
 
                     $scope.searchText = ""; // clear input when token is added
                     resetAutocomplete();

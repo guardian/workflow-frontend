@@ -114,7 +114,7 @@ export function uiFilterList($q, $window) {
                       var selected = _.find(collection, function (model) {
                           return model.selected;
                       });
-                      // Deslect the currently selected item
+                      // Deselect the currently selected item
                       if (selected) {
                           selected.selected = false;
                       }

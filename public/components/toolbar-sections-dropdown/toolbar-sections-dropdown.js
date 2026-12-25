@@ -61,7 +61,7 @@ var wfToolbarSectionsDropdown = function (wfFiltersService, $rootScope, sections
                     }
                 });
 
-                // Pin 'Proffessional Networks' to the bottom of the list
+                // Pin 'Professional Networks' to the bottom of the list
                 var isPN = (s) => { return (s.name.indexOf("(PN)") > -1) && !s.selected; }
                 var pnSections = sections.filter(isPN);
 
